@@ -1,5 +1,5 @@
+# The compiler and CPU simulator. A GPU worker installs requirements-gpu.txt.
 fastapi==0.116.1
-uvicorn[standard]==0.35.0
+httpx==0.28.1
 qiskit==2.1.1
-qiskit-aer-gpu==0.17.1
-qiskit-ibm-runtime==0.40.1
+qiskit-aer==0.17.1

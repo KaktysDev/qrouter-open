@@ -6,6 +6,14 @@ presented as a physical QPU. QRouter selects a backend and creates the quote;
 this worker executes Qiskit Aer simulator jobs and compiles circuits for the
 selected provider target.
 
+## Compiler only, without a GPU
+
+Real IonQ and IBM runs need this service to compile circuits for the machine.
+It runs as a serverless function: create a Vercel project whose root directory is
+`services/simulator`, give it a long random `SIMULATOR_TOKEN`, and on the web app
+set `QROUTER_COMPILER_URL` to its address and `QROUTER_COMPILER_TOKEN` to the same
+value. Simulations still run inside the web app.
+
 ## Local verification
 
 Run the CPU-compatible contract suite from the repository root:
@@ -76,7 +84,7 @@ web tier configuration does not change between the two.
 
    ```bash
    sudo -u qrouter python3 -m venv /opt/qrouter/venv
-   sudo -u qrouter /opt/qrouter/venv/bin/pip install -r requirements.txt
+   sudo -u qrouter /opt/qrouter/venv/bin/pip install -r requirements-gpu.txt
    sudo install -o qrouter -g qrouter -m 0644 app.py source_guard.py /opt/qrouter/simulator/
    ```
 
