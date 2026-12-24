@@ -30,7 +30,7 @@ const CATALOG: Backend[] = [
     basisGates: same(["id", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz", "cx", "cz", "swap", "measure"]),
     connectivity: "all-to-all",
     queueSeconds: 2, fidelity: 1, reliability: 0.999, pricePerShot: 0.000001,
-    pricePerTask: 0.002, description: "Qiskit Aer state-vector simulation",
+    pricePerTask: 0.002, description: "State-vector simulator",
     available: true,
   },
   {

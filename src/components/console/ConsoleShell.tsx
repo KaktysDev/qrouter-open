@@ -63,7 +63,7 @@ const GROUPS: NavGroup[] = [
 ];
 
 const HELP: NavItem[] = [
-  { href: "/dashboard/qci", label: "Index research", icon: LineChart },
+  { href: "/dashboard/qci", label: "Price index", icon: LineChart },
   { href: "/dashboard/support", label: "Support", icon: LifeBuoy },
 ];
 

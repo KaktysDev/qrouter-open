@@ -4,7 +4,7 @@ import type { Backend } from "@/lib/qrouter/types";
 export function describeProviderPricing(backend: Backend, asOf: number) {
   const rate = backend.nativePricing;
   if (!rate || rate.kind === "unknown") return {
-    known: false as const, label: "Native rate unavailable", estimate: null,
+    known: false as const, label: "Price unavailable", estimate: null,
     reason: rate?.kind === "unknown" ? rate.reason : "No dated native rate is configured.",
     source: null, observedAt: null, validUntil: null, channel: null,
   };

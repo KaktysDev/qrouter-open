@@ -24,7 +24,7 @@ import {
   CreditCard,
   Loader2,
   Plus,
-  ShieldCheck,
+ 
   Unplug,
 } from "lucide-react";
 
@@ -223,10 +223,7 @@ export default function BillingManager({
       <section className="console-panel balance-panel">
         <p className="qr-eyebrow">Available balance</p>
         <strong>${status.available.toFixed(2)}</strong>
-        <span>Compute credits{status.reserved > 0 ? ` · $${status.reserved.toFixed(2)} reserved` : ""}</span>
-        <div>
-          <ShieldCheck size={14} /> Reserved only on approved quotes.
-        </div>
+        {status.reserved > 0 && <span>${status.reserved.toFixed(2)} reserved</span>}
       </section>
 
       <section className="console-panel add-credit">
@@ -283,10 +280,10 @@ export default function BillingManager({
             </b>
             <small>
               {status.card
-                ? `Expires ${String(status.card.expMonth).padStart(2, "0")}/${String(status.card.expYear).slice(-2)} · off-session purchases enabled`
+                ? `Expires ${String(status.card.expMonth).padStart(2, "0")}/${String(status.card.expYear).slice(-2)}`
                 : status.billingComplete
-                  ? "Ready for off-session credit purchases"
-                  : "Add a card to buy credits and run physical QPUs"}
+                  ? ""
+                  : "Add a card to buy credits"}
             </small>
           </span>
         </div>

@@ -446,7 +446,7 @@ export default function GitHubManager() {
         <section className="console-panel repo-projects-panel repo-ready-panel">
           <div className="panel-title">
             <FolderGit2 size={16} />
-            <div><h2>Ready in QRouter</h2></div>
+            <div><h2>Imported</h2></div>
             <span>{projects.length}</span>
           </div>
           {loading ? (

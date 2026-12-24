@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
-import { resolvePrincipal } from "@/lib/qrouter/auth";
+import { requireWorkspaceRole, resolvePrincipal } from "@/lib/qrouter/auth";
 import { apiError } from "@/lib/qrouter/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function PATCH(request: Request) {
   try {
     const principal = await resolvePrincipal(request);
-    const body = await request.json() as { full_name?: string; company?: string; onboarding_complete?: boolean; preferences?: Record<string, unknown> };
+    const body = await request.json() as { full_name?: string; company?: string; onboarding_complete?: boolean; preferences?: Record<string, unknown>; organization_name?: unknown };
     if (principal.demo) return NextResponse.json({ ...body, id: "demo" });
     if (!principal.userId) return NextResponse.json({ error: { type: "forbidden", message: "User session required." } }, { status: 403 });
     const admin = createAdminClient();
+    const workspace = typeof body.organization_name === "string" ? body.organization_name.trim().slice(0, 80) : "";
+    if (workspace) {
+      await requireWorkspaceRole(principal, ["owner", "admin"]);
+      const { error: renameError } = await admin.from("organizations").update({ name: workspace }).eq("id", principal.organizationId);
+      if (renameError) throw renameError;
+    }
     const update: {
       full_name: string | undefined;
       company: string | undefined;

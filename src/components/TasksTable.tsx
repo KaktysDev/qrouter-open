@@ -318,7 +318,7 @@ export default function TasksTable() {
   return (
     <div className="console-panel tasks-panel">
       <div className="tasks-toolbar">
-        <span>{jobs.length} tasks</span>
+        <span>{jobs.length} {jobs.length === 1 ? "run" : "runs"}</span>
         <button onClick={load}>
           <RotateCw size={14} />
           Refresh

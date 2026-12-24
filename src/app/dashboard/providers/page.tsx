@@ -19,11 +19,8 @@ async function workspaceBackends() {
 export default async function ProvidersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const [backends, query] = await Promise.all([workspaceBackends(), searchParams]);
   return (
-    <>
-      <div className="console-page">
-        <ProviderKeys realMachines={compilerConfigured()} />
-      </div>
-      <ProviderCatalog backends={backends} asOf={Date.now()} initialQuery={query.q ?? ""} />
-    </>
+    <ProviderCatalog backends={backends} asOf={Date.now()} initialQuery={query.q ?? ""}>
+      <ProviderKeys realMachines={compilerConfigured()} />
+    </ProviderCatalog>
   );
 }

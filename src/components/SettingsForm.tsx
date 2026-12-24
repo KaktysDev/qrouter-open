@@ -1,4 +1,57 @@
-"use client";import{useState}from"react";import{Bell,Building2,Check,Globe2,Loader2,User}from"lucide-react";
-export default function SettingsForm({initial}:{initial:{fullName:string;email:string;organization:string;preferences:{completionEmails?:boolean;failureAlerts?:boolean;defaultRouting?:string;theme?:string}}}){const[fullName,setFullName]=useState(initial.fullName),[organization,setOrganization]=useState(initial.organization),[completion,setCompletion]=useState(initial.preferences.completionEmails??true),[failure,setFailure]=useState(initial.preferences.failureAlerts??true),[routing,setRouting]=useState(initial.preferences.defaultRouting??"balanced"),[busy,setBusy]=useState(false),[saved,setSaved]=useState(false);
-async function save(){setBusy(true);setSaved(false);const r=await fetch("/api/profile",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({full_name:fullName,organization_name:organization,preferences:{completionEmails:completion,failureAlerts:failure,defaultRouting:routing}})});setBusy(false);setSaved(r.ok)}
-return<div className="console-grid settings-grid"><section className="console-panel settings-section"><div className="panel-title"><User size={16}/><h2>Profile</h2></div><div className="form-grid two"><label><span>Full name</span><input value={fullName} onChange={e=>setFullName(e.target.value)}/></label><label><span>Email</span><input value={initial.email} disabled/></label></div></section><section className="console-panel settings-section"><div className="panel-title"><Building2 size={16}/><h2>Workspace</h2></div><label><span>Workspace name</span><input value={organization} onChange={e=>setOrganization(e.target.value)}/></label></section><section className="console-panel settings-section"><div className="panel-title"><Bell size={16}/><h2>Task notifications</h2></div><label className="toggle-row"><span><b>Completion emails</b><small>Send an email when long-running QPU jobs finish.</small></span><input type="checkbox" checked={completion} onChange={e=>setCompletion(e.target.checked)}/></label><label className="toggle-row"><span><b>Failure alerts</b><small>Notify workspace owners after provider failures.</small></span><input type="checkbox" checked={failure} onChange={e=>setFailure(e.target.checked)}/></label></section><section className="console-panel settings-section"><div className="panel-title"><Globe2 size={16}/><h2>Routing defaults</h2></div><label><span>Default policy</span><select value={routing} onChange={e=>setRouting(e.target.value)}><option value="balanced">Balanced</option><option value="cost">Lowest cost</option><option value="speed">Fastest queue</option><option value="quality">Highest fidelity</option></select></label></section><button className="console-primary settings-save" onClick={save} disabled={busy}>{busy?<Loader2 className="spin" size={15}/>:saved?<Check size={15}/>:null}{saved?"Saved":"Save settings"}</button></div>}
+"use client";
+
+import { Building2, Check, Loader2, User } from "lucide-react";
+import { useState } from "react";
+
+export default function SettingsForm({ initial }: { initial: { fullName: string; email: string; organization: string } }) {
+  const [fullName, setFullName] = useState(initial.fullName);
+  const [organization, setOrganization] = useState(initial.organization);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setSaved(false);
+    setProblem(null);
+    try {
+      // The workspace name is sent only when edited, so members can still save their own name.
+      const renamed = organization.trim() && organization.trim() !== initial.organization;
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ full_name: fullName, ...(renamed ? { organization_name: organization } : {}) }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+        throw new Error(data?.error?.message ?? "Could not save.");
+      }
+      setSaved(true);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="console-grid settings-grid">
+      <section className="console-panel settings-section">
+        <div className="panel-title"><User size={16} /><h2>Profile</h2></div>
+        <div className="form-grid two">
+          <label><span>Full name</span><input value={fullName} maxLength={120} onChange={(event) => setFullName(event.target.value)} /></label>
+          <label><span>Email</span><input value={initial.email} disabled /></label>
+        </div>
+      </section>
+      <section className="console-panel settings-section">
+        <div className="panel-title"><Building2 size={16} /><h2>Workspace</h2></div>
+        <label><span>Workspace name</span><input value={organization} maxLength={80} onChange={(event) => setOrganization(event.target.value)} /></label>
+      </section>
+      {problem && <p className="form-error" role="alert">{problem}</p>}
+      <button type="button" className="console-primary settings-save" onClick={save} disabled={busy}>
+        {busy ? <Loader2 className="spin" size={15} /> : saved ? <Check size={15} /> : null}
+        {saved ? "Saved" : "Save"}
+      </button>
+    </div>
+  );
+}

@@ -9,7 +9,13 @@ import { describeProviderPricing, pricingDate } from "@/components/providers/pri
 type CatalogView = "list" | "table";
 type CatalogKind = "all" | "qpu" | "simulator" | "connected";
 
-export default function ProviderCatalog({ backends, asOf, initialQuery = "" }: { backends: Backend[]; asOf: number; initialQuery?: string }) {
+const PROVIDER_NAMES: Record<string, string> = {
+  qci: "QRouter", ibm: "IBM", ionq: "IonQ", iqm: "IQM", rigetti: "Rigetti", quandela: "Quandela",
+  xanadu: "Xanadu", "quantum-inspire": "Quantum Inspire", "aws-braket": "Amazon Braket",
+};
+const providerName = (id: string) => PROVIDER_NAMES[id] ?? id;
+
+export default function ProviderCatalog({ backends, asOf, initialQuery = "", children }: { backends: Backend[]; asOf: number; initialQuery?: string; children?: React.ReactNode }) {
   const [query, setQuery] = useState(initialQuery);
   const [kind, setKind] = useState<CatalogKind>("all");
   const [view, setView] = useState<CatalogView>("list");
@@ -45,10 +51,11 @@ export default function ProviderCatalog({ backends, asOf, initialQuery = "" }: {
       <div className="filter-rail-title"><SlidersHorizontal size={15} /><b>Filters</b><button className="mobile-filter-toggle" onClick={() => setFiltersOpen((current) => !current)}>{filtersOpen ? "Hide" : "Show"}</button><button onClick={() => { setKind("all"); setMinQubits(0); setMaxRunPrice(5); setApplyPriceLimit(false); setProviders([]); }}>Reset</button></div>
       <section><h3>Minimum qubits <span>{minQubits}</span></h3><input aria-label="Minimum qubits" type="range" min="0" max="200" step="5" value={minQubits} onChange={(event) => setMinQubits(Number(event.target.value))} /><div className="filter-range"><span>0</span><span>200+</span></div></section>
       <section><h3>Highest price <span>${maxRunPrice.toFixed(2)}</span></h3><label><input type="checkbox" checked={applyPriceLimit} onChange={(event) => setApplyPriceLimit(event.target.checked)} /><span>Apply price filter</span></label><input aria-label="Maximum native provider estimate for 1024 shots" type="range" min="0.01" max="5" step="0.01" value={maxRunPrice} disabled={!applyPriceLimit} onChange={(event) => setMaxRunPrice(Number(event.target.value))} /></section>
-      <section><h3>Providers</h3>{providerOptions.map((provider) => <label key={provider}><input type="checkbox" checked={providers.includes(provider)} onChange={() => toggleProvider(provider)} /><span>{provider}</span><small>{backends.filter((item) => item.provider === provider).length}</small></label>)}</section>
+      <section><h3>Providers</h3>{providerOptions.map((provider) => <label key={provider}><input type="checkbox" checked={providers.includes(provider)} onChange={() => toggleProvider(provider)} /><span>{providerName(provider)}</span><small>{backends.filter((item) => item.provider === provider).length}</small></label>)}</section>
     </aside>
     <main className="provider-catalog-main">
       <div className="provider-catalog-heading"><div><h1>Providers</h1></div><Link href="/dashboard/deploy">Run a circuit <ArrowRight size={13} /></Link></div>
+      {children}
       <div className="provider-catalog-toolbar">
         <label><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search machines" aria-label="Search providers" /></label>
         <div className="catalog-sort"><ArrowUpDown size={13} /><select aria-label="Sort targets" value={sort} onChange={(event) => setSort(event.target.value)}><option value="price">Lowest price</option><option value="queue">Shortest queue</option><option value="fidelity">Highest fidelity</option><option value="capacity">Most qubits</option></select></div>
@@ -59,7 +66,7 @@ export default function ProviderCatalog({ backends, asOf, initialQuery = "" }: {
       {view === "list" ? <div className="provider-list">{visible.map((backend) => {
         const rate = pricing.get(backend.id)!;
         return <article key={backend.id} className="provider-listing">
-          <div className="provider-listing-top"><Link href={`/dashboard/providers/${backend.id}`}><span className="provider-mark">{backend.displayName.slice(0, 2).toUpperCase()}</span><div><h2>{backend.displayName}</h2><p>by {backend.provider}</p></div></Link><div><span className={backend.available ? "catalog-live" : "catalog-standby"}><i />{backend.credentialSource === "own" ? "Your key" : backend.available ? "Ready" : "Locked"}</span><label title="Add to comparison"><input type="checkbox" aria-label={`Compare ${backend.displayName}`} checked={compare.includes(backend.id)} onChange={() => toggleCompare(backend.id)} /></label></div></div>
+          <div className="provider-listing-top"><Link href={`/dashboard/providers/${backend.id}`}><span className="provider-mark">{backend.displayName.slice(0, 2).toUpperCase()}</span><div><h2>{backend.displayName}</h2><p>by {providerName(backend.provider)}</p></div></Link><div><span className={backend.available ? "catalog-live" : "catalog-standby"}><i />{backend.credentialSource === "own" ? "Your key" : backend.available ? "Ready" : "Locked"}</span><label title="Add to comparison"><input type="checkbox" aria-label={`Compare ${backend.displayName}`} checked={compare.includes(backend.id)} onChange={() => toggleCompare(backend.id)} /></label></div></div>
           <p className="provider-description">{backend.description}.{!backend.available && backend.lockReason ? ` Locked: ${backend.lockReason}.` : ""}</p>
           <div className="provider-listing-meta"><span><b>{backend.qubits}</b> qubits</span><span><b>{backend.credentialSource === "own" ? "Billed by the provider" : rate.label}</b></span><Link href={`/dashboard/providers/${backend.id}`}>Details <ArrowRight size={12} /></Link></div>
         </article>;
