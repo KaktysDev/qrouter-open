@@ -1,4 +1,4 @@
-import { createCircuit } from "./circuit";
+import { createCircuit, parserMessages } from "./circuit";
 import { DialectError, expandDialects } from "./dialects";
 import { EncodingError, classifyWorkload, parseGateProgram, sourceMetrics } from "./encoding";
 import { guardSource } from "./sourceGuard";
@@ -132,7 +132,7 @@ export function analyzeCircuit(source: string, format: InputFormat): CircuitAnal
     else if (errors) parserErrors = [errors];
   }, false);
   if (parserErrors.length) {
-    throw new CircuitValidationError("OpenQASM could not be parsed.", parserErrors.map(String));
+    throw new CircuitValidationError("OpenQASM could not be parsed.", parserMessages(parserErrors));
   }
   if (!circuit.numQubits) throw new CircuitValidationError("No quantum register was declared.");
 

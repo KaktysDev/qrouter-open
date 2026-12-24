@@ -45,3 +45,11 @@ export function createCircuit() {
 
   return circuit;
 }
+
+/** The parser reports `{ line, col, msg }` objects; this keeps the sentence. */
+export function parserMessages(errors: unknown[]): string[] {
+  return errors.map((error) => {
+    const { msg, message } = (error ?? {}) as { msg?: string; message?: string };
+    return msg ?? message ?? String(error);
+  });
+}

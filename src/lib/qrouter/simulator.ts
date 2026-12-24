@@ -1,5 +1,5 @@
 import { assertLocalSimulationLimit, CircuitValidationError } from "./analyze";
-import { createCircuit } from "./circuit";
+import { createCircuit, parserMessages } from "./circuit";
 import type { CircuitAnalysis } from "./types";
 
 export interface SimulationResult {
@@ -174,13 +174,17 @@ function sample(circuit: Engine, shots: number) {
 /** Loads the circuit and refuses work that would not finish, without running it. */
 function prepare(analysis: CircuitAnalysis, shots: number) {
   assertLocalSimulationLimit(analysis);
+  // Programs with inputs or timing keep their OpenQASM 3 text, which this cannot read.
+  if (/^\s*OPENQASM\s+3/i.test(analysis.normalizedQasm2)) {
+    throw new Error("The simulator cannot run this OpenQASM 3 program yet. Replace input parameters with numbers and remove timing statements.");
+  }
   const circuit = createCircuit();
   let errors: unknown[] = [];
   circuit.importQASM(analysis.normalizedQasm2, (value: unknown) => {
     if (Array.isArray(value)) errors = value;
     else if (value) errors = [value];
   }, false);
-  if (errors.length) throw new Error(`Simulator transpilation failed: ${errors.map(String).join(", ")}`);
+  if (errors.length) throw new Error(`Simulator transpilation failed: ${parserMessages(errors).join(", ")}`);
 
   const engine = circuit as unknown as Engine;
   // A compiled payload can be wider than the circuit that was quoted.

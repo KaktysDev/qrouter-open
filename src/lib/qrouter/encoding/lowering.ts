@@ -6,6 +6,7 @@
 
 import QuantumCircuit from "quantum-circuit";
 import { expandDialects } from "../dialects";
+import { parserMessages } from "../circuit";
 
 export interface LoweringRule {
   id: string;
@@ -279,7 +280,7 @@ function stateVector(qasm: string, qubits: number): Complex[] {
     if (Array.isArray(value)) errors = value;
     else if (value) errors = [value];
   }, false);
-  if (errors.length) throw new Error(`G5 simulator rejected the expanded program: ${errors.map(String).join(", ")}`);
+  if (errors.length) throw new Error(`G5 simulator rejected the expanded program: ${parserMessages(errors).join(", ")}`);
   circuit.run();
   const state = (circuit as unknown as { state: Record<number, { re?: number; im?: number }> }).state;
   return Array.from({ length: 2 ** qubits }, (_, index) => ({

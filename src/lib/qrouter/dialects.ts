@@ -176,10 +176,16 @@ const DECOMPOSITIONS: Record<string, (params: number[], args: string[]) => State
   csx: (_p, [a, b]) => [stmt("h", [], [b]), stmt("cu1", [PI / 2], [a, b]), stmt("h", [], [b])],
 };
 
-const EXPECTED_ARITY: Record<string, number> = {
-  sx: 1, sxdg: 1, prx: 1, gpi: 1, gpi2: 1,
-  rzx: 2, ecr: 2, rxx: 2, ryy: 2, rzz: 2, zz: 2, ms: 2,
-  cu1: 2, iswap: 2, xy: 2, crz: 2, cy: 2, ch: 2, cu3: 2, csx: 2,
+/** Qubits and parameters each gate takes; the third number counts optional ones. */
+type Signature = [qubits: number, parameters: number, optional?: number];
+
+const SIGNATURES: Record<string, Signature> = {
+  x: [1, 0], y: [1, 0], z: [1, 0], h: [1, 0], s: [1, 0], sdg: [1, 0], t: [1, 0], tdg: [1, 0], id: [1, 0],
+  rx: [1, 1], ry: [1, 1], rz: [1, 1], u1: [1, 1], u2: [1, 2], u3: [1, 3],
+  cx: [2, 0], cz: [2, 0], swap: [2, 0], ccx: [3, 0],
+  sx: [1, 0], sxdg: [1, 0], prx: [1, 2], gpi: [1, 1], gpi2: [1, 1],
+  rzx: [2, 1], ecr: [2, 0], rxx: [2, 1], ryy: [2, 1], rzz: [2, 1], zz: [2, 1], ms: [2, 2, 1],
+  cu1: [2, 1], iswap: [2, 0], xy: [2, 1], crz: [2, 1], cy: [2, 0], ch: [2, 0], cu3: [2, 3], csx: [2, 0],
 };
 
 const own = <T>(table: Record<string, T>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
@@ -227,7 +233,76 @@ function expandStatement(statement: Statement, depth = 0): Statement[] {
   return decomposition(statement.params, statement.args).flatMap((inner) => expandStatement(inner, depth + 1));
 }
 
-const GATE_CALL = /^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s+(.+)$/s;
+interface GateCall { name: string; params: string | undefined; operands: string }
+
+/**
+ * Splits `name(params) operands`. The parentheses are matched by depth, so that
+ * `rx(sqrt(4)) q[0]` is read as a gate call and not passed through unread.
+ */
+function parseGateCall(raw: string): GateCall | null {
+  const head = /^([A-Za-z_][A-Za-z0-9_]*)(\s*)/.exec(raw);
+  if (!head) return null;
+  let rest = raw.slice(head[0].length);
+  let params: string | undefined;
+  if (rest.startsWith("(")) {
+    let depth = 0;
+    let end = -1;
+    for (let index = 0; index < rest.length && end === -1; index += 1) {
+      if (rest[index] === "(") depth += 1;
+      else if (rest[index] === ")" && --depth === 0) end = index;
+    }
+    if (end === -1) return null;
+    params = rest.slice(1, end);
+    rest = rest.slice(end + 1).trim();
+  } else if (!head[2]) return null;
+  return rest ? { name: head[1], params, operands: rest } : null;
+}
+
+const GATE_HEADER = /^gate\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*([A-Za-z0-9_,\s]+)$/;
+const list = (text: string) => text.split(",").map((piece) => piece.trim()).filter(Boolean);
+
+/** Splits a parameter list at the commas that are not inside parentheses. */
+function splitParams(text: string): string[] {
+  const pieces: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === "(") depth += 1;
+    else if (text[index] === ")") depth -= 1;
+    else if (text[index] === "," && depth === 0) {
+      pieces.push(text.slice(start, index));
+      start = index + 1;
+    }
+  }
+  pieces.push(text.slice(start));
+  return pieces.map((piece) => piece.trim()).filter(Boolean);
+}
+
+function registerSizes(text: string, keyword: "qreg" | "creg") {
+  const sizes = new Map<string, number>();
+  for (const match of text.matchAll(new RegExp(`\\b${keyword}\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\[\\s*(\\d+)\\s*]`, "g"))) {
+    sizes.set(match[1], Number(match[2]));
+  }
+  return sizes;
+}
+
+/** The parser invents a register for any name it has not seen, so check first. */
+function assertDeclared(operands: string, registers: Map<string, number>, kind: string) {
+  for (const operand of operands.split(",").map((piece) => piece.trim()).filter(Boolean)) {
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[\s*(\d+)\s*])?$/.exec(operand);
+    if (!match) {
+      // Two statements run together read as one operand.
+      if (/\n|\]\s*[A-Za-z_]/.test(operand)) {
+        const before = operand.split(/\n|(?<=\])\s*(?=[A-Za-z_])/)[0].trim();
+        throw new DialectError(`Missing ";" after "${before.slice(0, 60)}".`);
+      }
+      throw new DialectError(`Could not read the ${kind} "${operand.slice(0, 60)}".`);
+    }
+    const size = registers.get(match[1]);
+    if (size === undefined) throw new DialectError(`"${match[1]}" is not a declared ${kind} register.`);
+    if (match[2] !== undefined && Number(match[2]) >= size) throw new DialectError(`Index out of range: ${operand}.`);
+  }
+}
 
 /**
  * Rewrites provider-native and extended gates in an OpenQASM 2 program into the
@@ -235,14 +310,14 @@ const GATE_CALL = /^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s+(.+)$/s;
  * pass through. User-defined `gate` bodies are expanded (D14); calls to those
  * gates stay as-is. Unknown gates raise DialectError.
  */
-export function expandDialects(source: string): string {
+export function expandDialects(source: string, scope?: { gates: Map<string, Signature>; formals: Set<string> }): string {
   const text = stripComments(source);
-  const registers = new Map<string, number>();
-  for (const match of text.matchAll(/\bqreg\s+([A-Za-z_][A-Za-z0-9_]*)\s*\[(\d+)]/g)) {
-    registers.set(match[1], Number(match[2]));
+  const registers = registerSizes(text, "qreg");
+  const classical = registerSizes(text, "creg");
+  const userGates = new Map(scope?.gates);
+  for (const match of text.matchAll(/\bgate\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*([A-Za-z0-9_,\s]*)\{/g)) {
+    userGates.set(match[1], [list(match[3]).length, list(match[2] ?? "").length]);
   }
-  const userGates = new Set<string>();
-  for (const match of text.matchAll(/\bgate\s+([A-Za-z_][A-Za-z0-9_]*)/g)) userGates.add(match[1]);
 
   const output: string[] = [];
   let cursor = 0;
@@ -260,8 +335,11 @@ export function expandDialects(source: string): string {
       }
       if (depth !== 0) throw new DialectError("Unbalanced braces in gate definition.");
       const header = text.slice(cursor, brace).trim();
+      const definition = GATE_HEADER.exec(header);
+      // The parser skips any other block, along with everything inside it.
+      if (!definition) throw new DialectError("Only gate definitions can use braces. Write each instruction as its own statement.");
       const inner = text.slice(brace + 1, end);
-      const expandedBody = expandDialects(inner);
+      const expandedBody = expandDialects(inner, { gates: userGates, formals: new Set(list(definition[3])) });
       output.push(`${header} {\n${expandedBody}\n}`);
       cursor = end + 1;
       continue;
@@ -274,39 +352,44 @@ export function expandDialects(source: string): string {
     cursor = semicolon + 1;
     if (!raw) continue;
 
-    if (/^(OPENQASM|include|qreg|creg|measure|barrier|reset|opaque)\b/i.test(raw)) {
-      output.push(`${raw};`);
-      continue;
-    }
-    if (/^if\s*\(/.test(raw)) {
-      const inner = raw.replace(/^if\s*\([^)]*\)\s*/, "");
-      const match = GATE_CALL.exec(inner);
-      const name = match ? canonicalName(match[1]) : null;
-      if (name && !CORE_GATES.has(name) && !userGates.has(match![1])) {
-        throw new DialectError(`Conditional "${match![1]}" gates are not supported; use core gates inside if().`);
+    if (/^(OPENQASM|include|qreg|creg|measure|barrier|reset|delay|opaque)\b/i.test(raw)) {
+      const action = /^(measure|barrier|reset)\b\s*(.*)$/s.exec(raw);
+      if (action && !scope) {
+        const [qubits, bits] = action[2].split("->");
+        assertDeclared(qubits, registers, "qubit");
+        if (bits !== undefined) assertDeclared(bits, classical, "classical");
       }
       output.push(`${raw};`);
       continue;
     }
 
-    const match = GATE_CALL.exec(raw);
-    if (!match) { output.push(`${raw};`); continue; }
-    const originalName = match[1];
-    if (userGates.has(originalName)) { output.push(`${raw};`); continue; }
+    const condition = /^if\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)[^)]*\)\s*/.exec(raw);
+    if (condition && !scope && !classical.has(condition[1])) {
+      throw new DialectError(`"${condition[1]}" is not a declared classical register.`);
+    }
+    const call = parseGateCall(condition ? raw.slice(condition[0].length) : raw);
+    if (!call) {
+      // A global phase cannot be measured, so it is safe to leave out.
+      if (!condition && /^gphase\s*\(.*\)$/s.test(raw)) continue;
+      // Never pass an unread statement on: the parser ignores what it does not
+      // know, which would run a different circuit from the one submitted.
+      throw new DialectError(`Could not read the statement "${raw.slice(0, 60)}".`);
+    }
+    const originalName = call.name;
+    const custom = userGates.get(originalName);
     const name = canonicalName(originalName);
-    const argList = match[3].split(",").map((arg) => arg.trim()).filter(Boolean);
-
-    if (CORE_GATES.has(name)) {
-      const params = match[2] === undefined ? "" : `(${match[2].trim()})`;
-      output.push(`${name}${params} ${argList.join(",")};`);
-      continue;
-    }
-    if (!Object.hasOwn(DECOMPOSITIONS, name)) {
-      throw new DialectError(`Gate "${originalName}" is not supported by the universal transpiler.`);
+    const signature = custom ?? own(SIGNATURES, name);
+    if (!signature) throw new DialectError(`Gate "${originalName}" is not supported by the universal transpiler.`);
+    if (condition && !custom && !CORE_GATES.has(name)) {
+      throw new DialectError(`Conditional "${originalName}" gates are not supported; use core gates inside if().`);
     }
 
-    const params = (match[2] ?? "").split(",").map((piece) => piece.trim()).filter(Boolean).map(evaluateParam);
-    const arity = own(EXPECTED_ARITY, name) ?? argList.length;
+    const [arity, fewest, optional = 0] = signature;
+    const given = splitParams(call.params ?? "").length;
+    if (given < fewest || given > fewest + optional) {
+      throw new DialectError(`Gate "${originalName}" expects ${fewest} parameter(s), received ${given}.`);
+    }
+    const argList = list(call.operands);
 
     // Broadcast whole-register arguments (e.g. `sx q;`). QASM broadcasts
     // element-wise, so every register argument advances together.
@@ -323,10 +406,29 @@ export function expandDialects(source: string): string {
       return rows;
     };
 
-    for (const args of expandArgs(argList)) {
+    if (scope) {
+      const unknown = argList.find((arg) => !scope.formals.has(arg));
+      if (unknown) throw new DialectError(`"${unknown}" is not a qubit of this gate definition.`);
+    } else assertDeclared(call.operands, registers, "qubit");
+    const rows = expandArgs(argList);
+    for (const args of rows) {
       if (args.length !== arity) {
         throw new DialectError(`Gate "${originalName}" expects ${arity} qubit argument(s), received ${args.length}.`);
       }
+      if (new Set(args.map((arg) => arg.replace(/\s+/g, ""))).size !== args.length) {
+        throw new DialectError(`Gate "${originalName}" needs different qubits, but one is repeated.`);
+      }
+    }
+
+    if (custom) { output.push(`${raw};`); continue; }
+    if (CORE_GATES.has(name)) {
+      const params = call.params === undefined ? "" : `(${call.params.trim()})`;
+      output.push(`${condition?.[0] ?? ""}${name}${params} ${argList.join(",")};`);
+      continue;
+    }
+
+    const params = splitParams(call.params ?? "").map(evaluateParam);
+    for (const args of rows) {
       for (const expanded of expandStatement(stmt(name, params, args))) {
         output.push(renderStatement(expanded));
       }
