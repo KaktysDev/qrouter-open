@@ -35,7 +35,7 @@ import {
   warn,
 } from "./ui.mjs";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 const BOOLEAN_FLAGS = new Set(["help", "version", "yes", "no-color", "no-summary", "json", "wait", "no-save", ...EXTENSION_BOOLEAN_FLAGS]);
 

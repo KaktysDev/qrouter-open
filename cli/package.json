@@ -1,6 +1,6 @@
 {
   "name": "qrouter.app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "QRouter in your terminal — paste one API key and run quantum jobs through an AI assistant that routes, quotes and executes them.",
   "license": "MIT",
   "type": "module",

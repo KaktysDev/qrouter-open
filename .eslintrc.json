@@ -5,5 +5,12 @@
     "@next/next/no-html-link-for-pages": "off",
     "@next/next/no-img-element": "off",
     "@typescript-eslint/no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["public/**/*.js"],
+      "env": { "browser": true, "es2022": true },
+      "rules": { "no-undef": "error" }
+    }
+  ]
 }

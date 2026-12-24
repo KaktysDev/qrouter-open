@@ -572,11 +572,11 @@ const qtags=[];
     /* cycles */
     const z4=Math.abs(c-4)<.5&&X.shot>=0&&X.shot<3.4,z2=Math.abs(c-2)<.5,up=Math.abs(c-4)<.5&&!z4,turn=Math.floor(ph),fr=ph-turn,sm=.35*fr+.65*smooth(fr),dir=up?-1:1;
     const shot=X.shot<0?-1:X.shot,sh=clamp(shot/2.4,0,1.02),sr=clamp((shot-2.35)/.8,0,1),done=shot>3.05?Math.exp(-(shot-3.05)*.7):0;
-    hm.uniforms.k.value=H*dpr*1.87*(z4?2.3:1);let best=0;for(let k=0;k<6;k++)S_[k]=0;
+    hm.uniforms.k.value=H*dpr*1.87*(z4?2.3:1);for(let k=0;k<6;k++)S_[k]=0;
     lines.forEach((w,k)=>{const u=w.u;u.dir.value=dir;
       if(z4){u.P.value=1.6;const h=shot<0?-.2:sh*1.05-.02-(k%4)*.012;u.h.value=h;u.gain.value=shot<0?0:3.4;for(let j=0;j<3;j++){const q=j?0:head(k*3,w,h,shot<0?0:2.4);if(j)hs[k*3+j]=0;else if(q)hit(q,2.2)}}
       else{u.P.value=1/3;const h=dir*(turn+sm-(k%4)*.06)/3,a=.62*clamp(24/d,.8,1.3);u.h.value=h;u.gain.value=a;for(let j=0;j<3;j++){const p=((h+j/3)%1+1)%1,q=head(k*3+j,w,p,a*.8*Math.min(1,p*20,(1-p)*20));if(q)hit(q,a*.8)}}});
-    function hit(q,a){for(let k=0;k<6;k++){const e=q-PL[k].y;S_[k]=Math.max(S_[k],Math.exp(-e*e*7)*a)}const w=Math.exp(-(q-yy)*(q-yy)*.12)*a;if(w>best){best=w;by=q}}
+    function hit(q,a){for(let k=0;k<6;k++){const e=q-PL[k].y;S_[k]=Math.max(S_[k],Math.exp(-e*e*7)*a)}}
     rings.forEach((m,k)=>{const g=clamp(.06+S_[k]*(z4?1:.4),.06,.85);m.color.setRGB(.054*g,.784*g,.342*g)});
     pulseL.intensity=0;
     const scanning=z2&&X.scan<1.35,cand=scanning?Math.floor(X.scan/.27):-1,tg=c<.6?[0,1,3,2,4][turn%5]:X.win,go=clamp((fr-.15)/.6,0,1),rh=up?1.1-1.2*smooth(go):-.1+1.2*smooth(go);

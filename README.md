@@ -74,6 +74,9 @@ npx qrouter.app keys add ibm --crn "crn:v1:..."
 npx qrouter.app keys list
 ```
 
+The `keys` commands need version 0.2.0 or later of the command line. From a clone
+of this repository, `node cli/bin/qrouter.mjs` works in place of `npx qrouter.app`.
+
 or use **Providers** in the console. A key is verified with the provider, stored
 encrypted, and never shown again. The provider bills your account for these runs
 and QRouter adds no charge. Because there is no QRouter estimate for them, a
