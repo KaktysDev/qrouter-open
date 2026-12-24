@@ -481,7 +481,7 @@ const SECTIONS: LegalSection[] = [
           refund or cancellation right you may have as a consumer under your local law.
         </p>
         <p>
-          <strong>Expiry.</strong> Purchased credits: <Fill name="CREDIT_EXPIRY_TERM" />.
+          <strong>Expiry.</strong> Purchased credits do not expire while your account is open.
         </p>
         <p>
           <strong>Promotional credit.</strong> New workspaces receive a starting balance of

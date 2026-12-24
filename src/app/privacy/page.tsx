@@ -510,7 +510,8 @@ const SECTIONS: LegalSection[] = [
           regions — so a job may be executed in a country different from the one you are in.
         </p>
         <p>
-          Our primary data hosting regions are: <Fill name="DATA_HOSTING_REGIONS" />.
+          Our primary data hosting regions are: the European Union (Frankfurt, Germany) for the database and sign-in, and the
+          United States (US East) for the servers that run the application.
         </p>
         <p>
           Where we transfer personal data out of the EEA or the UK, we rely on an adequacy decision
@@ -561,14 +562,14 @@ const SECTIONS: LegalSection[] = [
                 <td>
                   Job and routing history remain as the execution and billing audit trail after a
                   release. Provider attempt rows and event payloads for that circuit&apos;s jobs are
-                  cleared with the release: <Fill name="RETENTION_PERIOD" />
+                  cleared with the release. Otherwise they are kept while the workspace exists.
                 </td>
               </tr>
               <tr>
                 <td>Webhook delivery records and payloads</td>
                 <td>
                   Delivery history may remain; payloads for jobs of a released or deleted circuit are
-                  cleared with that operation. Otherwise: <Fill name="RETENTION_PERIOD" />
+                  cleared with that operation. Otherwise they are kept while the workspace exists.
                 </td>
               </tr>
               <tr>
@@ -581,7 +582,7 @@ const SECTIONS: LegalSection[] = [
               <tr>
                 <td>Assistant conversation threads</td>
                 <td>
-                  Until the thread or the workspace is deleted: <Fill name="RETENTION_PERIOD" />
+                  Until the thread or the workspace is deleted. Nothing expires automatically.
                 </td>
               </tr>
               <tr>
@@ -590,18 +591,18 @@ const SECTIONS: LegalSection[] = [
               </tr>
               <tr>
                 <td>API rate-limit counters</td>
-                <td>Automatically deleted ten minutes after the window closes</td>
+                <td>Automatically deleted within two days of the window closing</td>
               </tr>
               <tr>
                 <td>Waitlist applications</td>
                 <td>
-                  Until the application is decided, then: <Fill name="RETENTION_PERIOD" />
+                  Until the application is decided, and afterwards until you ask us to delete it
                 </td>
               </tr>
               <tr>
                 <td>Contact enquiries and support reports</td>
                 <td>
-                  <Fill name="RETENTION_PERIOD" />
+                  Until you ask us to delete them. Nothing expires automatically
                 </td>
               </tr>
               <tr>
@@ -867,8 +868,9 @@ const SECTIONS: LegalSection[] = [
         <p>
           We do not use your conversations or your circuits to train our own models. Whether a given
           model provider retains submitted input or uses it to improve its own models depends on the
-          plan and terms in effect between us and that provider; our current position is:{" "}
-          <Fill name="AI_PROVIDER_TRAINING_TERMS" />.
+          plan and terms in effect between us and that provider; we make no promise on a
+          provider&apos;s behalf. A provider may keep what you submit and may use it to improve its
+          models.
         </p>
         <p>
           Please do not enter credentials, personal data about other people, or content you are not
