@@ -36,6 +36,8 @@ export async function POST(request: Request) {
 
   try {
     const admin = createAdminClient();
+    // The first entry for an address stands: this form is anonymous, so a later
+    // one could come from anybody who knows the address.
     const { error } = await admin.from("waitlist_submissions").upsert({
       name,
       email,
@@ -44,7 +46,7 @@ export async function POST(request: Request) {
       quantum_experience: quantumExperience,
       referral_source: referralSource,
       updated_at: new Date().toISOString(),
-    }, { onConflict: "email" });
+    }, { onConflict: "email", ignoreDuplicates: true });
     if (error) throw error;
     return NextResponse.json({ ok: true });
   } catch (error) {
