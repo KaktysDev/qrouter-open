@@ -4,14 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
-import { REPOSITORY_URL } from "@/lib/publicConfig";
+import { SITE_NAV, SITE_REPOSITORY } from "@/extensions/site";
 import Wordmark from "./Wordmark";
-
-const LINKS = [
-  { href: "/#router", label: "Router" },
-  { href: "/#agency", label: "Agency" },
-  { href: "/#qci", label: "QCI" },
-];
 
 export default function LandingNav() {
   const pathname = usePathname();
@@ -42,14 +36,14 @@ export default function LandingNav() {
     <header className="qt-nav" ref={nav}>
       <Wordmark />
       <nav id="public-navigation" className={"qt-nav-links" + (open ? " is-open" : "")} aria-label="Main navigation">
-        {LINKS.map(({ href, label }) => (
+        {SITE_NAV.map(({ href, label }) => (
           <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} onClick={() => setOpen(false)}>{label}</Link>
         ))}
         <Link className="qt-mobile-signin" href="/signin" onClick={() => setOpen(false)}>Sign in <ArrowUpRight size={14} /></Link>
       </nav>
       <div className="qt-nav-actions">
         <Link href="/signin">Sign in</Link>
-        <a href={REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+        {SITE_REPOSITORY && <a href={SITE_REPOSITORY} target="_blank" rel="noopener noreferrer">GitHub</a>}
         <Link href="/dashboard" className="qt-button qt-button-dark qt-nav-cta">Open platform</Link>
         <button ref={toggle} className="qt-menu-toggle" type="button" aria-controls="public-navigation" aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"} onClick={() => {
           setOpen(!open);

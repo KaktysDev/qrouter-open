@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Wordmark from "@/components/landing/Wordmark";
-import { REPOSITORY_URL } from "@/lib/publicConfig";
-import { QCI_URL } from "@/lib/qci/public";
+import { SITE_FOOTER } from "@/extensions/site";
 
 export default function SiteFooter() {
   return (
@@ -9,7 +8,7 @@ export default function SiteFooter() {
       <div className="qt-footer-top">
         <Wordmark />
         <nav aria-label="Footer navigation">
-          <Link href="/docs">Docs</Link><Link href="/research">Research</Link><Link href="/pricing">Value</Link><Link href={QCI_URL}>Price index</Link><a href={REPOSITORY_URL}>GitHub</a><Link href="/history">History</Link><Link href="/contact">Contact</Link><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link>
+          {SITE_FOOTER.map(({ href, label }) => <Link key={label} href={href}>{label}</Link>)}
         </nav>
       </div>
       <p>© 2026 QRouter</p>

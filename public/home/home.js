@@ -47,16 +47,16 @@ document.addEventListener('visibilitychange',()=>{last=0;kick()});
 addEventListener('pointermove',e=>{X.mx=e.clientX/X.W;X.my=e.clientY/X.H},{passive:true});
 
 /* ── Views ── */
-const views=['router','qci','agency'], mark=$('.tabs .mark');
+const views=(window.QR_SITE||{}).views||['router','qci','agency'], mark=$('.tabs .mark');
 function place(){const a=$('.tabs a[aria-current]');if(a){mark.style.width=(a.offsetWidth-28)+'px';mark.style.transform=`translateX(${a.offsetLeft+14}px)`}}
 const stages={router:box($('#descent')),qci:box($('#qstage')),agency:box($('#astage'))};
 function show(name){
-  X.view=name;root.dataset.view=name;views.forEach(v=>{$('#view-'+v).hidden=v!==name});
+  X.view=name;root.dataset.view=name;$$('.view').forEach(m=>{m.hidden=m.id!=='view-'+name});
   $$('.tabs a').forEach(a=>a.getAttribute('href')==='#'+name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   place();measure();if(X.gl)X.gl.enter(name);kick();
 }
 function go(name){
-  if(!views.includes(name))name='router';
+  if(!views.includes(name))name=views[0];
   if(name===X.view){scrollTo({top:0,behavior:still?'auto':'smooth'});return}
   const first=!X.view;scrollTo(0,0);show(name);
   if(!first&&!still){const m=$('#view-'+name),g=$('#gl');[m,g].forEach(n=>n.animate&&n.animate([{opacity:0},{opacity:1}],{duration:700,easing:'ease'}))}
@@ -626,7 +626,7 @@ const qtags=[];
 })();
 
 
-go(location.hash.slice(1)||'router');
+go(location.hash.slice(1)||views[0]);
 new ResizeObserver(measure).observe(document.body);addEventListener('resize',()=>{place();measure()});addEventListener('load',measure);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{place();measure()});
 })();
