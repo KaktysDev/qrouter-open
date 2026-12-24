@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // An in-memory stand-in for the two server-only tables.
@@ -79,6 +80,14 @@ describe("stored provider keys", () => {
     await saveOwnKey({ organizationId: ORG, userId: "user", provider: "ibm", apiKey: "ibm-secret-9999",
       config: { crn, devices: [{ name: "ibm_marrakesh", qubits: 156, status: "online" }, { name: "ibm_fez", qubits: 156, status: "online" }] } });
     expect(db.machines.map((row) => row.id)).toEqual(["ibm-marrakesh"]);
+  });
+});
+
+describe("the encryption secret", () => {
+  it("is refused while it is still the public example value", () => {
+    const example = readFileSync(".env.local.example", "utf8").match(/^KEY_ENCRYPTION_SECRET=(.+)$/m)![1].trim().replace(/^["']|["']$/g, "");
+    vi.stubEnv("KEY_ENCRYPTION_SECRET", example);
+    expect(() => encryptSecret("anything")).toThrow(/example value/);
   });
 });
 

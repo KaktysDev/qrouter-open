@@ -17,6 +17,10 @@ function getKey(): Buffer {
   if (!secret || secret.length < 16) {
     throw new Error("KEY_ENCRYPTION_SECRET is missing or too short (min 16 chars).");
   }
+  // The example file's value is public, so encrypting with it protects nothing.
+  if (/^generate[-_]/.test(secret)) {
+    throw new Error("KEY_ENCRYPTION_SECRET is still the example value. Generate your own with: openssl rand -base64 32");
+  }
   // Derive a stable 32-byte key from the secret.
   return createHash("sha256").update(secret).digest();
 }
