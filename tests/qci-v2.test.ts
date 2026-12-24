@@ -571,3 +571,54 @@ describe("one device reported by two feeds", () => {
     expect(dedupeObservations([down, up]).observations[0].online.value).toBe(false);
   });
 });
+
+describe("a failed lookup is not a change in the machine", () => {
+  const standIn = (price: number, qubits: number, error = 0.001) => ({
+    ...device("iqm:e", "IQM", price, qubits, error),
+    qubits: o(qubits, { tier: "assumed" }),
+  });
+  const peer = () => device("a:one", "A", 7000);
+
+  it("keeps a measured qubit count through days of stand-ins", () => {
+    const days = [
+      [device("iqm:e", "IQM", 4000, 54, 0.001), peer()],
+      [device("iqm:e", "IQM", 4000, 54, 0.001), peer()],
+      ...Array.from({ length: 10 }, () => [standIn(4000, 20), peer()]),
+      [device("iqm:e", "IQM", 4000, 54, 0.001), peer()],
+    ];
+    const points = runDays(days);
+    for (const p of points) expect(p.level).toBe(1000);
+    expect(points.at(-1)!.devices.find((d) => d.id === "iqm:e")!.effectiveWidth).toBe(44);
+  });
+
+  it("does not move the level when a first measurement replaces a stand-in", () => {
+    const points = runDays([
+      [standIn(4000, 20), peer()],
+      [standIn(4000, 20), peer()],
+      [device("iqm:e", "IQM", 4000, 54, 0.001), peer()],
+      [device("iqm:e", "IQM", 4000, 54, 0.001), peer()],
+    ]);
+    for (const p of points) expect(p.level).toBe(1000);
+    expect(points.at(-1)!.devices.find((d) => d.id === "iqm:e")!.effectiveWidth).toBe(44);
+  });
+
+  it("still links a price change that lands on the day the basis changes", () => {
+    const points = runDays([
+      [standIn(4000, 20), peer()],
+      [device("iqm:e", "IQM", 4200, 54, 0.001), peer()],
+    ]);
+    const share = points[1].devices.find((d) => d.id === "iqm:e")!.linkWeight;
+    expect(points[1].level).toBeCloseTo(1000 * Math.exp(share * Math.log(4200 / 4000)), 4);
+  });
+
+  it("restates the basis again when a large price move is held first", () => {
+    const points = runDays([
+      [standIn(4000, 20), peer()],
+      [device("iqm:e", "IQM", 6000, 54, 0.001), peer()],
+      [device("iqm:e", "IQM", 6000, 54, 0.001), peer()],
+    ]);
+    expect(points[1].level).toBe(1000);
+    const share = points[2].devices.find((d) => d.id === "iqm:e")!.linkWeight;
+    expect(points[2].level).toBeCloseTo(1000 * Math.exp(share * Math.log(6000 / 4000)), 4);
+  });
+});

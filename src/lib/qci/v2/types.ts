@@ -316,4 +316,4 @@ export interface IndexPoint {
 export const QCI_INCEPTION_LEVEL = 1000;
 
 /** Bumped whenever the computation changes in a way that breaks comparability. */
-export const QCI_METHODOLOGY_VERSION = "qci-2.0.0";
+export const QCI_METHODOLOGY_VERSION = "qci-2.0.1";

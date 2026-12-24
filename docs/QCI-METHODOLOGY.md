@@ -4,7 +4,7 @@
 
 **What it models:** changes in selected published hourly rates, deflated by a hardware capability proxy and chain-linked across an eligible basket. This is not a market-wide transaction price or an empirically validated measure of useful compute.
 
-**Version:** `qci-2.0.0` · **Publication clock:** America/New_York · **Inception level:** 1000
+**Version:** `qci-2.0.1` · **Publication clock:** America/New_York · **Inception level:** 1000
 
 ---
 
@@ -161,6 +161,8 @@ An explicit per-device state machine replaces the freeze mechanism. Its only job
 
 **Quality smoothing.** Calibration data genuinely swings between runs, so the two-qubit error is reduced to a **trailing 7-observation median** before use. A reading outside [1e-5, 0.5] is treated as absent, never as data.
 
+**Stand-ins are not measurements.** When a provider lookup fails, the adapter substitutes a documented constant and labels it `assumed`. An `assumed` reading may describe a device that has never been measured, but it never joins a history of measurements. When a first measurement replaces a stand-in, the previous day is restated on the measured basis, so only a real price change can move the level.
+
 **Coverage is published.** Every point carries `coverage` — the share of basket weight actually re-measured that day — and is labelled `final` or `provisional` (threshold 60%). A thin day is visible rather than being presented with the same confidence as a full one.
 
 ---
@@ -295,6 +297,10 @@ Tables: `qci_index_points` (one self-contained row per day, including the ledger
 ## 10. Changing the methodology
 
 `QCI_METHODOLOGY_VERSION` is stamped on every point. Changing α, β, the weight caps, the verification threshold, or the capability definition changes what the level *means* — bump the version and recompute the series, never in place.
+
+### Restatements
+
+**`qci-2.0.1`, 24 December 2026.** Under `qci-2.0.0`, failed qubit-count lookups let the 20-qubit stand-in into IQM Emerald's measured history of 54 qubits, which read as the machine losing capability and then regaining it. The level rose about 6% on 31 October and fell about 13% on 26 November with no change in the hardware or its price. Points from 19 October to 23 December 2026 were recomputed from the recorded observations. Levels changed from 31 October on (23 December moved from 940.6 to 1,022.5). No hourly price changed. The maintainers keep the values as first published.
 
 ## Interpretation limits
 

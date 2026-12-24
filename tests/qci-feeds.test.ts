@@ -45,3 +45,22 @@ describe("index feed failures", () => {
     expect(warnings).toContain(`Not reported live by any feed today: ${missing.join(", ")}.`);
   });
 });
+
+describe("reading IBM's backend list", () => {
+  it("takes the error rate and status from the shapes IBM sends", async () => {
+    const { mapBackendToMetrics } = await import("@/lib/providers/ibm");
+    const metric = mapBackendToMetrics({
+      name: "ibm_x", qubits: 156, status: { name: "online", reason: "" },
+      performance_metrics: { two_q_error_median: { value: 0.0025, unit: "" } },
+      wait_time_seconds: { average: 90 },
+    });
+    expect(metric.fid2q).toBeCloseTo(0.9975, 10);
+    expect(metric.queueSeconds).toBe(90);
+    expect(metric.estimated?.fid2q).toBe(false);
+  });
+
+  it("marks the error rate as a stand-in when IBM sends none", async () => {
+    const { mapBackendToMetrics } = await import("@/lib/providers/ibm");
+    expect(mapBackendToMetrics({ name: "ibm_x", qubits: 156 }).estimated?.fid2q).toBe(true);
+  });
+});

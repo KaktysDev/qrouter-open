@@ -91,6 +91,13 @@ export interface LedgerEntry {
    * without it; readers treat a missing value as unknown rather than as primary.
    */
   qualityTier?: SourceTier;
+  /**
+   * Tier of the readings each history is made of. `assumed` means the history
+   * holds only an adapter's stand-in, never a measurement. Absent on ledgers
+   * persisted before this existed.
+   */
+  qubitTier?: SourceTier;
+  errorTier?: SourceTier;
   /** Feeds that reported this device, when more than one did. */
   sources?: string[];
 
@@ -175,6 +182,32 @@ function validError(v: number | undefined, cfg: LedgerConfig): boolean {
   );
 }
 
+/**
+ * Adds today's reading to one quality history.
+ *
+ * An `assumed` reading is the constant an adapter substitutes when a lookup
+ * fails. It may describe a device that has never been measured, but it never
+ * joins a history of measurements: a failed lookup says nothing about the
+ * hardware. When the first measurement replaces a stand-in, `rebased` is set,
+ * because that difference is in what we know and not in what the machine does.
+ */
+function record(
+  history: number[],
+  tier: SourceTier | undefined,
+  reading: { value: number; tier: SourceTier } | null,
+  window: number,
+): { history: number[]; tier: SourceTier | undefined; rebased: boolean } {
+  if (!reading) return { history, tier, rebased: false };
+  const measured = history.length > 0 && tier !== undefined && tier !== "assumed";
+  if (reading.tier === "assumed") {
+    return measured
+      ? { history, tier, rebased: false }
+      : { history: push(history, reading.value, window), tier: "assumed", rebased: false };
+  }
+  if (history.length > 0 && !measured) return { history: [reading.value], tier: reading.tier, rebased: true };
+  return { history: push(history, reading.value, window), tier: reading.tier, rebased: false };
+}
+
 function validPrice(v: number | undefined): boolean {
   return typeof v === "number" && Number.isFinite(v) && v > 0;
 }
@@ -254,14 +287,25 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
       continue;
     }
 
-    const errHistory = validError(obs.twoQubitError.value, cfg)
-      ? push(prev?.errorHistory ?? [], obs.twoQubitError.value, cfg.smoothingWindow)
-      : (prev?.errorHistory ?? []);
-    const qubitHistory = push(
-      prev?.qubitHistory ?? [],
-      Math.max(1, Math.floor(obs.qubits.value)),
+    // A ledger written before tiers were kept per history only says how good its
+    // weakest field was. Anything but a clean label is re-established from the
+    // next measurement, which cannot move the level (see `record`).
+    const inherited = prev?.qualityTier === "assumed" ? undefined : prev?.qualityTier;
+    const errors = record(
+      prev?.errorHistory ?? [],
+      prev?.errorTier ?? inherited,
+      validError(obs.twoQubitError.value, cfg) ? obs.twoQubitError : null,
       cfg.smoothingWindow,
     );
+    const qubits = record(
+      prev?.qubitHistory ?? [],
+      prev?.qubitTier ?? inherited,
+      { value: Math.max(1, Math.floor(obs.qubits.value)), tier: obs.qubits.tier },
+      cfg.smoothingWindow,
+    );
+    const errHistory = errors.history;
+    const qubitHistory = qubits.history;
+    const rebased = errors.rebased || qubits.rebased;
 
     // Smoothing the noisy inputs is what keeps calibration jitter out of the
     // headline. A trailing median rather than a mean, so one bad calibration
@@ -274,6 +318,10 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
     const cap = capability(width, layerRate, hedonic);
     const price = obs.pricePerHour.value;
     const qap = cap > 0 ? price / cap : Number.NaN;
+    // On the day the basis changes, yesterday is restated on the new one, so only
+    // a real price change is left to link.
+    const prevQap =
+      prev && rebased && cap > 0 ? prev.acceptedPricePerHour / cap : (prev?.acceptedQualityAdjustedPrice ?? Number.NaN);
 
     const base: LedgerEntry = {
       id,
@@ -291,7 +339,9 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
       errorHistory: errHistory,
       qubitHistory,
       layerRate,
-      qualityTier: weakestTier([obs.qubits.tier, obs.twoQubitError.tier]),
+      qualityTier: weakestTier([qubits.tier ?? "assumed", errors.tier ?? "assumed"]),
+      qubitTier: qubits.tier,
+      errorTier: errors.tier,
       sources: obs.mergedFrom,
       lastObservedOn: today,
       acceptedOn: today,
@@ -312,10 +362,7 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
       continue;
     }
     if (prev.state === "unobserved") {
-      const gap =
-        Number.isFinite(qap) && prev.acceptedQualityAdjustedPrice > 0
-          ? Math.log(qap / prev.acceptedQualityAdjustedPrice)
-          : 0;
+      const gap = Number.isFinite(qap) && prevQap > 0 ? Math.log(qap / prevQap) : 0;
       ledger.set(id, {
         ...base,
         state: "linking-in",
@@ -339,8 +386,11 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
       // contribution is exactly ln(1) = 0 — no move, in either direction.
       ledger.set(id, {
         ...prev,
-        errorHistory: errHistory,
-        qubitHistory,
+        // A held day keeps the old quality basis too, so that a rebase is seen
+        // again, and restated, when the price is accepted.
+        ...(rebased
+          ? {}
+          : { errorHistory: errHistory, qubitHistory, errorTier: errors.tier, qubitTier: qubits.tier }),
         layerRate,
         lastObservedOn: today,
         consecutiveMissingDays: 0,
@@ -367,7 +417,7 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
     ledger.set(id, base);
     matched.push({
       entry: base,
-      prevQualityAdjustedPrice: prev.acceptedQualityAdjustedPrice,
+      prevQualityAdjustedPrice: prevQap,
       prevPricePerHour: prev.acceptedPricePerHour,
       currQualityAdjustedPrice: qap,
       currPricePerHour: price,

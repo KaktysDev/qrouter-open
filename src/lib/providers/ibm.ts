@@ -34,14 +34,26 @@ interface IbmBackend {
   id?: string;
   qubits?: number;
   n_qubits?: number;
-  status?: string | { name?: string };
+  status?: string | { name?: string; reason?: string };
   operational?: boolean;
   queue_length?: number;
   performance_metrics?: {
-    two_q_error_median?: number;
-    two_q_error_best?: number;
+    two_q_error_median?: number | { value?: number; unit?: string };
   };
-  wait_time_seconds?: { avg?: number; p50?: number };
+  wait_time_seconds?: { average?: number; p50?: number };
+}
+
+function statusName(b: IbmBackend): string {
+  return String((typeof b.status === "object" ? b.status?.name : b.status) ?? "");
+}
+
+/** IBM sends `{ value, unit }`. The median only: the best pair is a different measure. */
+function medianTwoQubitError(b: IbmBackend): number | undefined {
+  const reading = b.performance_metrics?.two_q_error_median;
+  const value = typeof reading === "object" ? reading?.value : reading;
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const rate = typeof reading === "object" && reading?.unit === "%" ? value / 100 : value;
+  return rate > 0 && rate < 1 ? rate : undefined;
 }
 
 function parseCreds(apiKey: string): IbmCreds | null {
@@ -143,7 +155,7 @@ function backendName(b: IbmBackend): string {
 
 function isOnline(b: IbmBackend): boolean {
   if (b.operational === false) return false;
-  const s = String((typeof b.status === "object" ? b.status?.name : b.status) ?? "").toLowerCase();
+  const s = statusName(b).toLowerCase();
   if (s.includes("offline") || s.includes("paused") || s.includes("retired")) return false;
   return true; // online / active / unknown → include
 }
@@ -151,11 +163,9 @@ function isOnline(b: IbmBackend): boolean {
 /** Pure mapping from an IBM backend record → our metric shape. */
 export function mapBackendToMetrics(b: IbmBackend): RawQpuMetrics {
   const qubits = Number(b.qubits ?? b.n_qubits ?? 0) || 0;
-  const twoQErr =
-    b.performance_metrics?.two_q_error_median ?? b.performance_metrics?.two_q_error_best;
-  const fid2q =
-    typeof twoQErr === "number" ? Math.max(0, Math.min(0.9999, 1 - twoQErr)) : 0.99;
-  const wait = b.wait_time_seconds?.avg ?? b.wait_time_seconds?.p50;
+  const twoQErr = medianTwoQubitError(b);
+  const fid2q = twoQErr === undefined ? 0.99 : Math.min(0.9999, 1 - twoQErr);
+  const wait = b.wait_time_seconds?.average ?? b.wait_time_seconds?.p50;
   const capacity = qubits || 27;
   return {
     provider: "IBM",
@@ -168,7 +178,7 @@ export function mapBackendToMetrics(b: IbmBackend): RawQpuMetrics {
     capacity,
     queueSeconds: typeof wait === "number" ? wait : undefined,
     estimated: {
-      fid2q: typeof twoQErr !== "number",
+      fid2q: twoQErr === undefined,
       capacity: qubits === 0,
       qv: qubits === 0,
       clops: true,
@@ -214,7 +224,7 @@ export const ibm: ProviderAdapter = {
         .slice(0, 12)
         .map((b) => {
           const q = Number(b.qubits ?? b.n_qubits ?? 0) || 0;
-          const s = (b.status ?? "?").toString();
+          const s = statusName(b) || "?";
           return `${backendName(b)} — ${s} — ${q} qubits`;
         });
       return {
