@@ -22,3 +22,11 @@ export const createJobSchema = z.object({
     excludeProviders: z.array(z.string()).optional(),
   }).default({}),
 });
+
+const FIELD_PROBLEMS: Record<string, string> = {
+  shots: "Shots must be a whole number from 1 to 1,000,000.",
+  circuit: "The program must be between 1 and 256,000 characters.",
+};
+
+/** Names the field a person can actually fix; anything else keeps the general message. */
+export const invalidRequestMessage = (error: z.ZodError, fallback: string) => FIELD_PROBLEMS[String(error.issues[0]?.path[0])] ?? fallback;

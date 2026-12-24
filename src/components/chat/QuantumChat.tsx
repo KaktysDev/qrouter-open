@@ -14,16 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, createContext, useContext } from "react";
 import {
   AlertCircle,
   ArrowUp,
@@ -240,6 +231,9 @@ interface QuoteState {
   transpilation?: CompileMetrics;
 }
 
+/** Machines this workspace cannot use right now, so the picker can say so. */
+const LockedMachines = createContext<string[]>([]);
+
 function JobProposalCard({
   proposal,
   balance,
@@ -270,6 +264,7 @@ function JobProposalCard({
   const quotedTarget = useRef<string | null>(null);
   const locked = phase === "running" || phase === "done";
   const targets = useMemo(() => encodingTargets(), []);
+  const lockedIds = useContext(LockedMachines);
   const stableIdempotencyKey = messageId === undefined ? null : proposalIdempotencyKey(messageId, proposalIndex);
 
   // Ticks only while a job is in flight.
@@ -283,7 +278,8 @@ function JobProposalCard({
   void tick; // the interval above is what re-renders the elapsed readout
 
   useEffect(() => {
-    if (locked) return;
+    // An emptied shots box is someone mid-edit, not a request to price nothing.
+    if (locked || !shots) return;
     let cancelled = false;
     const delay = quotedOnce.current ? 280 : 0;
     const timer = window.setTimeout(async () => {
@@ -478,11 +474,20 @@ function JobProposalCard({
                 <option value="auto">
                   {target === "auto" && quote.status === "ready" ? `Automatic: ${quote.backend}` : "Automatic"}
                 </option>
-                {targets.map((item) => (
+                {targets.filter((item) => !lockedIds.includes(item.id)).map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.displayName}
                   </option>
                 ))}
+                {lockedIds.length > 0 && (
+                  <optgroup label="Locked">
+                    {targets.filter((item) => lockedIds.includes(item.id)).map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.displayName}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </label>
           </dd>
@@ -495,9 +500,10 @@ function JobProposalCard({
                 type="number"
                 min={1}
                 max={1_000_000}
-                value={shots}
+                value={shots || ""}
                 disabled={locked}
-                onChange={(event) => setShots(Number(event.target.value) || 1)}
+                onChange={(event) => setShots(Math.min(1_000_000, Math.max(0, Math.floor(Number(event.target.value) || 0))))}
+                onBlur={() => { if (!shots) setShots(proposal.shots ?? 1024); }}
                 aria-label="Shots"
               />
             </label>
@@ -578,7 +584,7 @@ function JobProposalCard({
             type="button"
             className="qc-run"
             onClick={run}
-            disabled={!historyChecked || quote.status !== "ready" || updatingQuote || phase === "running" || insufficient}
+            disabled={!historyChecked || !shots || quote.status !== "ready" || updatingQuote || phase === "running" || insufficient}
           >
             {!historyChecked
               ? <><Loader2 size={14} className="spin" /> Checking…</>
@@ -706,8 +712,10 @@ function ThinkingBlock({ msg }: { msg: ChatMsg }) {
 export default function QuantumChat({
   balance,
   routeProvider = null,
+  lockedMachines = [],
 }: {
   balance: number | null;
+  lockedMachines?: string[];
   /** Provider chosen on the routing tab, already validated server-side. */
   routeProvider?: string | null;
 }) {
@@ -1008,6 +1016,7 @@ export default function QuantumChat({
   const empty = messages.length === 0;
 
   return (
+    <LockedMachines.Provider value={lockedMachines}>
     <div className={`qc-shell ${historyOpen ? "" : "rail-collapsed"}`}>
       <div className="qc-body">
         {/* Only rendered under 900px, where the rail floats over the thread. */}
@@ -1197,5 +1206,6 @@ export default function QuantumChat({
         </div>
       </div>
     </div>
+    </LockedMachines.Provider>
   );
 }

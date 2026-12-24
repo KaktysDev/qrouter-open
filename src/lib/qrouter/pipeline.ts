@@ -37,7 +37,8 @@ export async function prepareExecution(input: {
         { code: "capability_mismatch", message: requested.rejectionReasons[0] ?? "capability mismatch" },
         buildAlternatives(requested.backend, requested.estimatedProviderCost, scored));
     }
-    throw new Error(`No backend can run this workload. ${scored.map((c) => `${c.backend.id}: ${c.rejectionReasons.join(", ")}`).join("; ")}`);
+    const usable = scored.filter((c) => c.backend.available !== false);
+    throw new Error(`No backend can run this workload. ${(usable.length ? usable : scored).map((c) => `${c.backend.id}: ${c.rejectionReasons.join(", ")}`).join("; ")}`);
   }
   const eager = compileTargets(scored).filter((target) => target.quoteBinding === "binding");
   const optimizationLevel = input.optimizationLevel ?? 2;

@@ -32,6 +32,7 @@ export function v2Problem(request: Request, requestIdValue: string, error: unkno
   else if (error instanceof BackendUnavailableError) { status = 409; code = "backend_unavailable"; detail = error.message; }
   else if (error instanceof PricingError) { status = error.status; code = error.code; detail = error.message; }
   else if (error instanceof TranspilerUnavailableError) { status = 503; code = "compiler_unavailable"; detail = error.message; }
+  else if (error instanceof Error && error.message.startsWith("Unknown backend:")) { status = 400; code = "unknown_backend"; detail = error.message; }
   else if (error instanceof Error && error.message.startsWith("No backend can run this workload.")) { status = 422; code = "no_eligible_backend"; detail = error.message; }
   else logRedactedError(`v2 unhandled error (request ${requestIdValue})`, error);
   return NextResponse.json({

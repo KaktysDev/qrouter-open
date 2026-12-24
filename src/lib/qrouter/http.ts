@@ -86,6 +86,9 @@ export function apiError(error: unknown, requestIdValue?: string) {
       { status: 503, headers: { ...headers, "retry-after": "30" } },
     );
   }
+  if (error instanceof Error && error.message.startsWith("Unknown backend:")) {
+    return NextResponse.json({ error: { type: "unknown_backend", message: error.message } }, { status: 400, headers });
+  }
   if (error instanceof Error && error.message.includes("No backend")) {
     return NextResponse.json({ error: { type: "routing_error", message: error.message } }, { status: 422, headers });
   }

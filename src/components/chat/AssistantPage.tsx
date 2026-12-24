@@ -2,6 +2,9 @@
 // Rendered by the /dashboard/deploy route.
 
 import QuantumChat from "@/components/chat/QuantumChat";
+import { resolvePrincipal } from "@/lib/qrouter/auth";
+import { backendsForRequest } from "@/lib/qrouter/providerAccess";
+import { loadPublicRoutingContext } from "@/lib/qrouter/routingContext";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -39,7 +42,19 @@ export default async function AssistantPage({
 
   return (
     <div className="console-page qc-page">
-      <QuantumChat balance={balance} routeProvider={routeProvider} />
+      <QuantumChat balance={balance} routeProvider={routeProvider} lockedMachines={await lockedMachines()} />
     </div>
   );
+}
+
+/** Best effort: without it the picker still works and the price check explains the lock. */
+async function lockedMachines(): Promise<string[]> {
+  try {
+    const principal = await resolvePrincipal(new Request("http://dashboard.local/deploy"));
+    const { backends } = await loadPublicRoutingContext();
+    const mine = await backendsForRequest(principal, backends, "", { listing: true });
+    return mine.filter((backend) => backend.available === false).map((backend) => backend.id);
+  } catch {
+    return [];
+  }
 }

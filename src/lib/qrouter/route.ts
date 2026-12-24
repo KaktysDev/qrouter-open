@@ -70,7 +70,8 @@ export function routeCircuit(input: RouteInput): RouteDecision {
       const requested = pool[0];
       throw new BackendUnavailableError(pinned, candidateReasons.get(pinned.id)?.[0] ?? { code: "capability_mismatch", message: "The target does not satisfy the request." }, buildAlternatives(pinned, requested.estimatedProviderCost, candidates));
     }
-    throw new PricingError(`No backend can run this workload. ${pool.map((c) => `${c.backend.id}: ${c.rejectionReasons.join(", ")}`).join("; ")}`, pool.some((c) => c.rejectionReasons.some((reason) => /total reservation/.test(reason))) ? "budget_exceeded" : "pricing_unavailable");
+    const usable = pool.filter((c) => c.backend.available !== false);
+    throw new PricingError(`No backend can run this workload. ${(usable.length ? usable : pool).map((c) => `${c.backend.id}: ${c.rejectionReasons.join(", ")}`).join("; ")}`, pool.some((c) => c.rejectionReasons.some((reason) => /total reservation/.test(reason))) ? "budget_exceeded" : "pricing_unavailable");
   }
   const maxCost = Math.max(1e-6, ...runnable.map((c) => c.estimatedTotalCost ?? 0));
   const maxQueue = Math.max(1, ...runnable.map((c) => c.backend.queueSeconds));

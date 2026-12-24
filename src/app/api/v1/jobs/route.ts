@@ -15,7 +15,7 @@ import { normalizeProviderResult } from "@/lib/qrouter/results";
 import { assertTargetAllowed, backendsForPrincipal, requireScope } from "@/lib/qrouter/scopes";
 import { slimJobForClient, slimJobForList, slimJobForOwner } from "@/lib/qrouter/encoding";
 import { publicTranspilation } from "@/lib/qrouter/transpiler";
-import { createJobSchema } from "@/lib/qrouter/validation";
+import { createJobSchema, invalidRequestMessage } from "@/lib/qrouter/validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     requireScope(principal, "jobs:write");
     const parsed = createJobSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: { type: "invalid_request", message: "The request body is invalid.", details: parsed.error.flatten() } }, { status: 400 });
+      return NextResponse.json({ error: { type: "invalid_request", message: invalidRequestMessage(parsed.error, "The request body is invalid."), details: parsed.error.flatten() } }, { status: 400 });
     }
     const input = parsed.data;
     const originalAnalysis = analyzeCircuit(input.circuit, input.format);

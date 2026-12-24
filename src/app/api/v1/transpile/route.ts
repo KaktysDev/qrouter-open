@@ -5,7 +5,7 @@ import { apiError } from "@/lib/qrouter/http";
 import { prepareExecution } from "@/lib/qrouter/pipeline";
 import { backendsForRequest, ownCostEstimator } from "@/lib/qrouter/providerAccess";
 import { loadRoutingContext } from "@/lib/qrouter/routingContext";
-import { createJobSchema } from "@/lib/qrouter/validation";
+import { createJobSchema, invalidRequestMessage } from "@/lib/qrouter/validation";
 import { publicTranspilation } from "@/lib/qrouter/transpiler";
 
 export const maxDuration = 300;
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const parsed = createJobSchema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json(
-        { error: { type: "invalid_request", message: "The request body is invalid.", details: parsed.error.flatten() } },
+        { error: { type: "invalid_request", message: invalidRequestMessage(parsed.error, "The request body is invalid."), details: parsed.error.flatten() } },
         { status: 400 },
       );
     }

@@ -13,7 +13,7 @@ import { backendsForRequest, ownCostEstimator } from "@/lib/qrouter/providerAcce
 import { loadRoutingContext } from "@/lib/qrouter/routingContext";
 import { publicEncoding, slimAnalysis, slimTranspilation } from "@/lib/qrouter/encoding";
 import { publicTranspilation } from "@/lib/qrouter/transpiler";
-import { createJobSchema } from "@/lib/qrouter/validation";
+import { createJobSchema, invalidRequestMessage } from "@/lib/qrouter/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     const parsed = createJobSchema.safeParse(await request.json());
     if (!parsed.success) {
       return NextResponse.json(
-        { error: { type: "invalid_request", message: "The proposal is invalid.", details: parsed.error.flatten() } },
+        { error: { type: "invalid_request", message: invalidRequestMessage(parsed.error, "The proposal is invalid."), details: parsed.error.flatten() } },
         { status: 400 },
       );
     }
