@@ -70,9 +70,6 @@ const EXAMPLES = [
   { label: "Coin flip", circuit: program(1, "h q[0];") },
 ];
 
-/** A pasted program needs no assistant: it goes straight to the price card. */
-const PASTED_PROGRAM = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*OPENQASM\s+([23])/;
-
 // ── the routing chip ─────────────────────────────────────────────────────────
 //
 // Pressing a provider on the routing tab lands here with that provider already
@@ -884,28 +881,6 @@ export default function QuantumChat({
     const rest = text.trim();
     const message = chip ? [chipText(chip), rest].filter(Boolean).join(": ") : rest;
     if (!message || busy) return;
-
-    const pasted = chip ? null : PASTED_PROGRAM.exec(message);
-    if (pasted) {
-      const proposal: ChatProposal = {
-        name: "Circuit run",
-        circuit: message,
-        format: pasted[1] === "3" ? "openqasm3" : "openqasm2",
-        shots: 1024,
-        target: "auto",
-        routing_mode: "balanced",
-      };
-      const now = Date.now();
-      const startedAt = performance.now();
-      setInput("");
-      resetComposerHeight();
-      setMessages((current) => [
-        ...current,
-        { key: `u-${now}`, role: "user", content: message, thoughts: "", status: "done", startedAt },
-        { key: `a-${now}`, role: "assistant", content: `\`\`\`qrouter-proposal\n${JSON.stringify(proposal)}\n\`\`\``, thoughts: "", status: "done", startedAt },
-      ]);
-      return;
-    }
     setBusy(true);
     setInput("");
     setChip(null);

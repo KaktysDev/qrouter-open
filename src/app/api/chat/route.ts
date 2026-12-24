@@ -36,12 +36,13 @@ import { inspectRepository, listRepositoryCircuitFiles, readCircuitFromRepositor
 import { loadPublicRoutingContext, loadRoutingContext } from "@/lib/qrouter/routingContext";
 import { requireScope } from "@/lib/qrouter/scopes";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { MAX_CHAT_MESSAGE, MAX_PASTED_PROGRAM, pastedProgram, proposalMessage } from "@/lib/qrouter/pastedProgram";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 const postSchema = z.object({
-  message: z.string().trim().min(1).max(8_000),
+  message: z.string().trim().min(1).max(MAX_PASTED_PROGRAM),
   threadId: z.string().uuid().optional(),
   /**
    * Which client is rendering this turn. Only the wording of the prompt
@@ -555,6 +556,12 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: { message: "Invalid request body." } }, { status: 400 });
   }
+  // Handled before anything that needs a model, so it works on a server without one.
+  const program = pastedProgram(parsed.data.message);
+  if (program) return answerPastedProgram(principal, parsed.data, proposalMessage(program));
+  if (parsed.data.message.length > MAX_CHAT_MESSAGE) {
+    return NextResponse.json({ error: { message: "That message is too long (8,000 characters at most)." } }, { status: 400 });
+  }
   if (!isAssistantConfigured()) {
     return NextResponse.json(
       { error: { message: "Plain-language requests are not set up on this server. Paste an OpenQASM program, starting with OPENQASM, to run it." } },
@@ -651,7 +658,7 @@ export async function POST(request: Request) {
           .order("id", { ascending: false })
           .limit(24);
         for (const row of (history ?? []).reverse()) {
-          turns.push({ role: row.role === "assistant" ? "model" : "user", text: row.content });
+          turns.push({ role: row.role === "assistant" ? "model" : "user", text: row.content.slice(0, MAX_CHAT_MESSAGE) });
         }
       }
     } catch (error) {
@@ -750,5 +757,49 @@ export async function POST(request: Request) {
       connection: "keep-alive",
       "x-accel-buffering": "no",
     },
+  });
+}
+
+/** Saves the exchange like any other and replies with the price card. */
+async function answerPastedProgram(principal: Principal, input: z.infer<typeof postSchema>, reply: string) {
+  const admin = principal.demo ? null : createAdminClient();
+  let persisted = false;
+  let threadId = input.threadId ?? null;
+  let title = "Circuit run";
+  let assistantMessageId: number | null = null;
+  if (admin) {
+    try {
+      if (threadId) {
+        const { data: thread } = await admin.from("chat_threads").select("title")
+          .eq("id", threadId).eq("organization_id", principal.organizationId).maybeSingle();
+        if (thread) title = thread.title;
+        else threadId = null;
+      }
+      if (!threadId) {
+        const { data, error } = await admin.from("chat_threads")
+          .insert({ organization_id: principal.organizationId, user_id: principal.userId, title })
+          .select("id").single();
+        if (error) throw error;
+        threadId = data.id as string;
+      }
+      const { error: userError } = await admin.from("chat_messages").insert({ thread_id: threadId, role: "user", content: input.message });
+      if (userError) throw userError;
+      const { data, error } = await admin.from("chat_messages")
+        .insert({ thread_id: threadId, role: "assistant", content: reply }).select("id").single();
+      if (error) throw error;
+      assistantMessageId = Number(data.id);
+      await admin.from("chat_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId!);
+      persisted = true;
+    } catch (error) {
+      if (!isMissingTable(error)) return apiError(error);
+    }
+  }
+  const events = [
+    ["meta", { threadId: threadId ?? "local", title, persisted }],
+    ["text", { text: reply }],
+    ["done", { ok: true, assistantMessageId }],
+  ] as const;
+  return new Response(events.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join(""), {
+    headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform" },
   });
 }
