@@ -8,12 +8,19 @@ import { logUpstreamFailure, upstreamHttpError, UpstreamError } from "../../secu
 import type { ProviderStatus } from "../execution";
 
 const IAM_URL = "https://iam.cloud.ibm.com/identity/token";
-const BASE = "https://quantum.cloud.ibm.com/api/v1";
 export const IBM_API_VERSION = "2026-04-15";
 
 export interface IbmCredential { apiKey: string; crn: string }
 export interface IbmDevice { name: string; qubits: number; status: string }
 export interface IbmTopology { qubits: number; basisGates: string[]; couplingMap: number[][] }
+
+/**
+ * IBM serves European instances from their own host. The region is read from the
+ * CRN, but only ever picks between these two fixed addresses.
+ */
+export function ibmApiBase(crn: string): string {
+  return crn.split(":")[5] === "eu-de" ? "https://eu-de.quantum.cloud.ibm.com/api/v1" : "https://quantum.cloud.ibm.com/api/v1";
+}
 
 const timeout = () => AbortSignal.timeout(Number(process.env.QROUTER_PROVIDER_TIMEOUT_MS ?? 20_000));
 
@@ -43,7 +50,7 @@ async function bearer(apiKey: string): Promise<string> {
 }
 
 async function call(credential: IbmCredential, label: string, path: string, init: RequestInit = {}) {
-  const response = await fetch(`${BASE}${path}`, {
+  const response = await fetch(`${ibmApiBase(credential.crn)}${path}`, {
     ...init,
     headers: {
       accept: "application/json",

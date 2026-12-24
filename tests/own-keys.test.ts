@@ -34,7 +34,7 @@ import { BackendUnavailableError } from "@/lib/qrouter/availability";
 import { configuredBackends } from "@/lib/qrouter/catalog";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { submitToProvider } from "@/lib/qrouter/execution";
-import { getIbmJob, ibmCounts, listIbmDevices, resetIbmTokenCache, submitIbmJob } from "@/lib/qrouter/hardware/ibm";
+import { getIbmJob, ibmApiBase, ibmCounts, listIbmDevices, resetIbmTokenCache, submitIbmJob } from "@/lib/qrouter/hardware/ibm";
 import { ionqBitstrings } from "@/lib/qrouter/hardware/ionq";
 import { accessFor, backendsForRequest, readOwnKey, saveOwnKey } from "@/lib/qrouter/providerAccess";
 import { prepareExecution } from "@/lib/qrouter/pipeline";
@@ -155,6 +155,14 @@ describe("quotes for runs on your own account", () => {
 });
 
 describe("IBM client", () => {
+  it("sends European instances to IBM's European host and nothing anywhere else", () => {
+    const region = (name: string) => `crn:v1:bluemix:public:quantum-computing:${name}:a/abc:def::`;
+    expect(ibmApiBase(region("eu-de"))).toBe("https://eu-de.quantum.cloud.ibm.com/api/v1");
+    for (const name of ["us-east", "evil.example.com", "", "eu-de.evil.example.com"]) {
+      expect(ibmApiBase(region(name))).toBe("https://quantum.cloud.ibm.com/api/v1");
+    }
+  });
+
   const credential = { apiKey: "ibm-secret", crn };
 
   it("uses the current API, with the instance and version headers", async () => {

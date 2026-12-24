@@ -59,7 +59,7 @@ describe("public repository", () => {
     for (const directory of ["cli", "sdk/typescript"]) {
       const manifest = JSON.parse(read(`${directory}/package.json`));
       expect(manifest.license).toBe("MIT");
-      expect(manifest.repository).toMatchObject({ url: `${repository}.git`, directory });
+      expect(manifest.repository).toMatchObject({ url: `git+${repository}.git`, directory });
     }
     const python = read("sdk/python/pyproject.toml");
     expect(python).toContain('license = { text = "MIT" }');

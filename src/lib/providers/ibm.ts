@@ -17,6 +17,7 @@
 
 import type { RawQpuMetrics } from "@/lib/qci/types";
 import type { ProviderAdapter, ProviderTestResult } from "./types";
+import { IBM_API_VERSION, ibmApiBase } from "@/lib/qrouter/hardware/ibm";
 
 interface IbmCreds {
   apiKey: string;
@@ -24,8 +25,6 @@ interface IbmCreds {
 }
 
 const IAM_URL = "https://iam.cloud.ibm.com/identity/token";
-const BACKENDS_URL = "https://quantum.cloud.ibm.com/api/v1/backends";
-const API_VERSION = "2025-05-01";
 const IBM_PRICE_PER_MIN = 96; // IBM Pay-As-You-Go published list rate
 const DEFAULT_CLOPS = 2500;
 
@@ -35,7 +34,7 @@ interface IbmBackend {
   id?: string;
   qubits?: number;
   n_qubits?: number;
-  status?: string;
+  status?: string | { name?: string };
   operational?: boolean;
   queue_length?: number;
   performance_metrics?: {
@@ -113,12 +112,12 @@ async function getIamToken(apiKey: string): Promise<string> {
 }
 
 async function fetchBackends(token: string, crn: string): Promise<IbmBackend[]> {
-  const res = await fetch(BACKENDS_URL, {
+  const res = await fetch(`${ibmApiBase(crn)}/backends`, {
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${token}`,
       "Service-CRN": crn,
-      "IBM-API-Version": API_VERSION,
+      "IBM-API-Version": IBM_API_VERSION,
     },
   });
   if (!res.ok) {
@@ -144,7 +143,7 @@ function backendName(b: IbmBackend): string {
 
 function isOnline(b: IbmBackend): boolean {
   if (b.operational === false) return false;
-  const s = (b.status ?? "").toString().toLowerCase();
+  const s = String((typeof b.status === "object" ? b.status?.name : b.status) ?? "").toLowerCase();
   if (s.includes("offline") || s.includes("paused") || s.includes("retired")) return false;
   return true; // online / active / unknown → include
 }

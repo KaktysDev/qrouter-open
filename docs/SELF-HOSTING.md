@@ -13,7 +13,7 @@ file documents each variable. Never commit a filled-in copy.
 | --- | --- |
 | Accounts, storage, job queue | A Supabase project: URL, anon key, service-role key |
 | Server secrets | `KEY_ENCRYPTION_SECRET`, `CRON_SECRET` |
-| Users' own IonQ and IBM keys | Nothing more than the two secrets above |
+| Users' own IonQ and IBM keys | The two secrets above. Runs on real quantum processors also need the compiler in the [simulator worker](../services/simulator/README.md) |
 | Prepaid credits | Stripe keys, and a webhook to `/api/billing/webhook` |
 | Your own provider accounts | Provider credentials, `QROUTER_NATIVE_RATES_JSON`, and for QPUs a compiler worker |
 | A larger simulator | The [simulator worker](../services/simulator/README.md): `VULTR_SIMULATOR_URL`, `VULTR_SIMULATOR_TOKEN` |
