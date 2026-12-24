@@ -24,7 +24,7 @@ const INITIAL_FORM: WaitlistForm = {
   website: "",
 };
 
-export default function WaitlistAccess({ unauthorized = false }: { unauthorized?: boolean }) {
+export default function WaitlistAccess({ unauthorized = false, requestAccess = true }: { unauthorized?: boolean; requestAccess?: boolean }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [status, setStatus] = useState<"idle" | "submitting" | "complete">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +50,32 @@ export default function WaitlistAccess({ unauthorized = false }: { unauthorized?
       setStatus("idle");
       setError(cause instanceof Error ? cause.message : "Unable to join the waitlist.");
     }
+  }
+
+  const signIn = (
+    <>
+      <div className="access-signin">
+        <span><LogIn /> Already approved?</span>
+        <SignInButton label="Sign in with Google" variant="glass" next="/dashboard" className="access-google" />
+      </div>
+      <p className="mt-4 text-[13px] leading-relaxed text-[#86868b]">
+        Signing in creates a QRouter account and means you accept the{" "}
+        <a href="/terms" className="underline underline-offset-2">Terms of Service</a> and{" "}
+        <a href="/privacy" className="underline underline-offset-2">Privacy Policy</a>.
+      </p>
+    </>
+  );
+
+  if (!requestAccess) {
+    return (
+      <section className="access-form">
+        <p className="access-kicker">Private</p>
+        <h1>Sign in</h1>
+        <p className="access-lede">This site is for approved accounts only.</p>
+        {unauthorized && <div className="access-notice">That Google account does not have access.</div>}
+        {signIn}
+      </section>
+    );
   }
 
   if (status === "complete") {
@@ -121,7 +147,7 @@ export default function WaitlistAccess({ unauthorized = false }: { unauthorized?
         </button>
         {/* Opacity rather than a fixed color so the line stays legible on this
             page's light surface and anywhere else this form is reused. */}
-        <p className="access-span-two m-0 text-[13px] leading-relaxed text-[#55555a]">
+        <p className="access-span-two m-0 text-[13px] leading-relaxed text-[#86868b]">
           By requesting access you agree to our{" "}
           <a href="/terms" className="underline underline-offset-2">Terms of Service</a> and confirm you
           have read our{" "}
@@ -130,15 +156,7 @@ export default function WaitlistAccess({ unauthorized = false }: { unauthorized?
         </p>
       </form>
 
-      <div className="access-signin">
-        <span><LogIn /> Already approved?</span>
-        <SignInButton label="Sign in with Google" variant="glass" next="/dashboard" className="access-google" />
-      </div>
-      <p className="mt-4 text-[13px] leading-relaxed text-[#55555a]">
-        Signing in creates a QRouter account and means you accept the{" "}
-        <a href="/terms" className="underline underline-offset-2">Terms of Service</a> and{" "}
-        <a href="/privacy" className="underline underline-offset-2">Privacy Policy</a>.
-      </p>
+      {signIn}
     </section>
   );
 }

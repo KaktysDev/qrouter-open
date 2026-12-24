@@ -29,3 +29,6 @@ export const SITE_FOOTER: SiteLink[] = [
 
 /** Shown in the header beside "Sign in"; null hides it. */
 export const SITE_REPOSITORY: string | null = REPOSITORY_URL;
+
+/** Whether the sign-in page takes waitlist requests as well as signing people in. */
+export const SIGNIN_REQUEST_ACCESS: boolean = true;
