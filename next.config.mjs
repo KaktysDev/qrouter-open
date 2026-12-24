@@ -38,9 +38,8 @@ function supabaseOrigins() {
 //   the Supabase origin — src/lib/supabase/client.ts builds a browser client
 //     from NEXT_PUBLIC_SUPABASE_URL.
 // Everything else is same-origin: `geist` fonts ship through next/font,
-// src/components/landing/AffiliationRail.tsx only points next/image at local
-// files under /affiliations, and three.js (src/components/RoutingTopology.tsx)
-// plus framer-motion are bundled and use no workers or blob URLs.
+// the home page serves its own three.js from /home/fx, and nothing uses workers
+// or blob URLs.
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
