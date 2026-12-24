@@ -241,7 +241,7 @@ export default async function UsagePage({
           <Cpu size={16} />
           <div>
             <h2>By backend</h2>
-            <small>Where the work went</small>
+            
           </div>
           <span>{byBackend.size} total</span>
         </div>

@@ -342,8 +342,8 @@ export default function TasksTable() {
       {jobs.length === 0 && !error ? (
         <div className="console-empty">
           <Clock />
-          <p>No tasks yet</p>
-          <a href="/dashboard/deploy">Deploy your first job</a>
+          <p>No runs yet</p>
+          <a href="/dashboard/deploy">Run your first circuit</a>
         </div>
       ) : jobs.length === 0 ? null : (
         jobs.map((job) => (

@@ -123,7 +123,7 @@ export default function SupportPanel({ reports }: { reports: UserReport[] }) {
         <h2 className="text-sm font-semibold tracking-wide text-white">Your reports</h2>
         {reports.length === 0 ? (
           <GlassCard className="p-8 text-center">
-            <p className="text-sm text-[var(--qr-muted)]">No reports yet. Anything broken? Tell us on the left.</p>
+            <p className="text-sm text-[var(--qr-muted)]">No reports yet.</p>
           </GlassCard>
         ) : (
           reports.map((r) => (

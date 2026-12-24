@@ -334,7 +334,7 @@ export default function BillingManager({
           <Coins size={16} />
           <div>
             <h2>Transactions</h2>
-            <small>Purchases, reservations, and charges</small>
+            
           </div>
           <span>{ledger.length} recent</span>
         </div>
@@ -348,7 +348,6 @@ export default function BillingManager({
           <div className="console-empty">
             <CreditCard />
             <p>No transactions yet</p>
-            <small>Credit purchases and job charges appear here.</small>
           </div>
         ) : (
           ledger.map((entry) => (

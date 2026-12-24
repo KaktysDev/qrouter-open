@@ -295,14 +295,6 @@ export default function GitHubManager() {
     <section className="repo-stage">
       <MagnetField />
       <div className="repo-stage-content">
-        <header className="repo-lede">
-          <span className="repo-kicker"><GitBranch size={13} /> GitHub integration</span>
-          <h2>Connect once. Route from any repository.</h2>
-          <p>
-            Give QRouter access to the repositories you choose. Private source stays private, and in Deploy
-            you can refer to a connected repository by name instead of pasting its URL.
-          </p>
-        </header>
 
         <section className={`repo-connect-card ${connected ? "connected" : ""}`}>
           <div className="repo-connect-icon">{connected ? <Check size={20} /> : <GitBranch size={20} />}</div>
@@ -382,7 +374,7 @@ export default function GitHubManager() {
               <div className="repo-results">
                 <div className="repo-results-label">
                   <span>{query ? `${filteredRepos.length} matches` : "Recently updated"}</span>
-                  <small>Click a repository to scan it</small>
+                  
                 </div>
                 {visibleRepos.length === 0 ? (
                   <div className="repo-no-results">No connected repositories match “{repository}”.</div>
@@ -454,7 +446,7 @@ export default function GitHubManager() {
         <section className="console-panel repo-projects-panel repo-ready-panel">
           <div className="panel-title">
             <FolderGit2 size={16} />
-            <div><h2>Ready in QRouter</h2><small>Imported repository tasks</small></div>
+            <div><h2>Ready in QRouter</h2></div>
             <span>{projects.length}</span>
           </div>
           {loading ? (

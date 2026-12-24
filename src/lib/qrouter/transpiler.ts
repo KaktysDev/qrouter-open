@@ -46,7 +46,7 @@ const ANGLE = String.raw`[-+]?${ANGLE_TERM}(?:\s*(?:[*/]\s*-?|[-+]\s*)${ANGLE_TE
 const GATE_STATEMENT = new RegExp(String.raw`^([a-z]+)(?:\s*\(\s*(${ANGLE})\s*\))?\s+([^()]+)$`);
 const INDEXED_OPERAND = /^([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]$/;
 
-function requiresQiskitCompiler(backend: Backend) {
+export function requiresQiskitCompiler(backend: Backend) {
   // Encoder-backed backends map core-gate OpenQASM onto a native program
   // themselves (cQASM / photonic dual-rail). Their device compiler or partner
   // bridge finishes the hardware mapping, so a missing Qiskit worker must not
@@ -257,6 +257,9 @@ function compilerFailureReason(error: unknown) {
   }
   return error instanceof Error ? error.message : "unknown error";
 }
+
+/** Whether this server has a compiler service, without which no real machine can run. */
+export const compilerConfigured = () => Boolean(process.env.QROUTER_COMPILER_URL ?? process.env.VULTR_SIMULATOR_URL);
 
 export async function transpileForBackend(
   backend: Backend,

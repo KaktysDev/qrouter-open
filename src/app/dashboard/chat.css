@@ -166,17 +166,6 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 .qc-rail-toggle:hover { background: var(--qr-hover); color: var(--qr-text); }
-.qc-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  color: var(--qr-dim);
-  font: 600 0.8125rem var(--font-sans), sans-serif;
-
-
-}
-
 .qc-scroll {
   flex: 1;
   min-height: 0;
@@ -185,68 +174,6 @@
   scrollbar-width: thin;
 }
 .qc-scroll > * { width: min(760px, 100%); margin-inline: auto; }
-
-/* ── Get started (first run only) ─────────────────────────────────────── */
-
-/* Three columns, one line each, no header — a strip the eye crosses once and
-   is done with, rather than a stacked list it has to read down. */
-.qc-getstarted {
-  position: relative;
-  margin-bottom: 1.4rem;
-  border: 1px solid var(--qr-line);
-  border-radius: var(--qr-radius);
-  background: var(--qr-panel);
-  box-shadow: var(--qr-shadow);
-  animation: qc-rise 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-.qc-getstarted ol {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.qc-getstarted li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.85rem 0.95rem;
-}
-.qc-getstarted li + li { border-left: 1px solid var(--qr-line); }
-.qc-getstarted-step {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  place-items: center;
-  border: 1px solid var(--qr-line);
-  border-radius: var(--qr-radius-xs);
-  background: var(--qr-panel-raised);
-  color: var(--qr-muted);
-}
-.qc-getstarted li b { display: block; color: var(--qr-text); font-size: 0.9375rem; font-weight: 580; }
-.qc-getstarted li p { margin: 0.15rem 0 0; color: var(--qr-muted); font-size: 0.875rem; line-height: 1.45; }
-/* Sits over the last cell's padding so dismissing costs no layout. */
-.qc-getstarted > button {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--qr-dim);
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-.qc-getstarted > button:hover { background: var(--qr-hover); color: var(--qr-text); }
-@media (max-width: 720px) {
-  .qc-getstarted ol { grid-template-columns: 1fr; }
-  .qc-getstarted li + li { border-left: 0; border-top: 1px solid var(--qr-line); }
-}
 
 /* ── Empty state ──────────────────────────────────────────────────────── */
 
@@ -259,49 +186,20 @@
   padding-bottom: 2rem;
   text-align: center;
 }
-/* A full-height welcome centers the greeting and pushes the encoding plan
-   below the scrollport. Collapse once either the first-run strip or the
-   sandbox is present so researchers see the plan without hunting. */
-.qc-scroll:has(.qc-getstarted) .qc-welcome,
-.qc-scroll:has(.enc-sandbox) .qc-welcome {
-  min-height: 0;
-  justify-content: flex-start;
-  padding: 1.5rem 0 2rem;
-}
 .qc-welcome h1 { margin: 0; font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 620; letter-spacing: -0.025em; line-height: 1.25; }
-.qc-welcome > p { max-width: 520px; margin: 0.65rem 0 0; color: var(--qr-muted); font-size: 1rem; line-height: 1.65; }
-
-/* Rotating ghost suggestion: types, holds, fades, advances. */
-.qc-ghost {
-  display: inline-flex;
-  max-width: min(640px, 96%);
-  min-height: 2rem;
-  align-items: baseline;
-  gap: 0.55rem;
-  margin-top: 1.5rem;
-  padding: 0.4rem 0.65rem;
-  border: 0;
-  border-radius: var(--qr-radius-sm);
+.qc-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.4rem; }
+.qc-examples button {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--qr-line-strong);
+  border-radius: 999px;
   background: transparent;
+  color: var(--qr-text);
+  font-size: 0.9375rem;
   cursor: pointer;
-  opacity: 1;
-  transition: opacity 420ms ease, background-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-.qc-ghost.fade { opacity: 0; }
-.qc-ghost:hover { background: var(--qr-hover); }
-.qc-ghost:disabled { cursor: default; opacity: 0.4; }
-.qc-ghost-try { color: var(--qr-dim); font: 600 0.8125rem var(--font-sans), sans-serif; }
-.qc-ghost-text { color: var(--qr-muted); font-size: 0.9375rem; line-height: 1.5; text-align: left; }
-.qc-ghost:hover .qc-ghost-text { color: var(--qr-text); }
-.qc-ghost-caret {
-  display: inline-block;
-  width: 6px;
-  height: 0.9em;
-  margin-left: 2px;
-  background: var(--qr-accent);
-  vertical-align: text-bottom;
-  animation: qc-blink 0.9s steps(1) infinite;
-}
+.qc-examples button:hover { background: var(--qr-hover); border-color: var(--qr-muted); }
+.qc-examples button:disabled { cursor: default; opacity: 0.4; }
 
 /* ── Messages ─────────────────────────────────────────────────────────── */
 
@@ -749,15 +647,16 @@
 @media (prefers-reduced-motion: reduce) {
   .qc-msg,
   .qc-proposal,
-  .qc-getstarted,
   .qc-counts i { animation: none; }
   .qc-thinking.live .qc-orbit,
   .qc-caret,
   .qc-warming i,
-  .qc-ghost-caret,
   .qc-progress-bar::after { animation: none; }
   .qc-progress-bar::after { left: 0; width: 100%; }
   .qc-chip { animation: none; }
-  .qc-ghost,
   .qc-history { transition: none; }
 }
+
+.qc-proposal-details { border-top: 1px solid var(--qr-line); }
+.qc-proposal-details > summary { padding: 0.55rem 0.95rem; color: var(--qr-muted); font-size: 0.875rem; cursor: pointer; }
+.qc-proposal-details > summary:hover { color: var(--qr-text); }

@@ -20,7 +20,7 @@ async function call(path: string, init?: RequestInit) {
 }
 
 /** Your own IonQ and IBM keys. A saved key is never sent back to the browser. */
-export default function ProviderKeys() {
+export default function ProviderKeys({ realMachines }: { realMachines: boolean }) {
   const router = useRouter();
   const [keys, setKeys] = useState<SavedKey[] | null>(null);
   const [editing, setEditing] = useState<Provider | null>(null);
@@ -84,7 +84,7 @@ export default function ProviderKeys() {
         <KeyRound size={16} />
         <div>
           <h2>Your provider keys</h2>
-          <small>Run on real machines with your own account. QRouter adds no charge.</small>
+          <small>{realMachines ? "Run on real machines with your own account. QRouter adds no charge." : "Keys run the IonQ simulator. Real machines are not switched on here yet."}</small>
         </div>
       </div>
 

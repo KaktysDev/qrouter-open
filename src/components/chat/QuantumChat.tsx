@@ -36,14 +36,11 @@ import {
   PanelLeft,
   Pencil,
   Plus,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import LogoMark from "@/components/LogoMark";
-import GetStartedPanel from "@/components/chat/GetStartedPanel";
 import { EncodingDeepDive, EncodingPreview, EncodingStageStrip, overlayExecute, type CompileMetrics, type EncodingCandidate } from "@/components/encoding/EncodingProcess";
-import { EncodingSandbox } from "@/components/encoding/EncodingSandbox";
 import { encodingTargets, quoteOverlayApplies } from "@/lib/qrouter/encoding/preview";
 import { getBackend } from "@/lib/qrouter/catalog";
 import { proposalIdempotencyKey, splitChatProposals, type ChatProposal } from "@/lib/qrouter/chatProposals";
@@ -72,12 +69,18 @@ interface ChatMsg {
   thoughtMs?: number;
 }
 
-const SUGGESTIONS = [
-  "Compare IBM Brisbane and IonQ Aria for a 12-qubit variational circuit.",
-  "What qubit count do I need for QAOA on a 20-node Max-Cut problem?",
-  "What would 4,096 shots of a Bell state cost right now?",
-  "Run a Bell state with 1,024 shots on the best available backend.",
+const program = (qubits: number, gates: string) =>
+  `OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[${qubits}];\ncreg c[${qubits}];\n${gates}\nmeasure q -> c;`;
+
+/** One click to a priced run; nothing is charged until it is confirmed. */
+const EXAMPLES = [
+  { label: "Bell pair", circuit: program(2, "h q[0];\ncx q[0],q[1];") },
+  { label: "3-qubit GHZ", circuit: program(3, "h q[0];\ncx q[0],q[1];\ncx q[1],q[2];") },
+  { label: "Coin flip", circuit: program(1, "h q[0];") },
 ];
+
+/** A pasted program needs no assistant: it goes straight to the price card. */
+const PASTED_PROGRAM = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*OPENQASM\s+([23])/;
 
 // ── the routing chip ─────────────────────────────────────────────────────────
 //
@@ -97,79 +100,6 @@ const chipText = (provider: string) => `Route task using "${provider}"`;
 /** Shown in place of the normal composer hint once a chip is in play — the
     chip has already said which machine, so this asks for the rest. */
 const CHIP_PLACEHOLDER = "…add what to run, from where, and any limits";
-
-/**
- * Rotating ghost suggestion: types one prompt out, holds ~2s, fades, then
- * moves to the next. Clicking sends the full suggestion. Reduced motion gets
- * a simple no-typing rotation.
- */
-function GhostSuggestion({
-  items,
-  onPick,
-  disabled,
-}: {
-  items: readonly string[];
-  onPick: (text: string) => void;
-  disabled: boolean;
-}) {
-  const [index, setIndex] = useState(0);
-  const [chars, setChars] = useState(0);
-  const [phase, setPhase] = useState<"typing" | "hold" | "fade">("typing");
-  const reduced = useRef(false);
-
-  useEffect(() => {
-    reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }, []);
-
-  useEffect(() => {
-    const text = items[index];
-    if (reduced.current) {
-      setChars(text.length);
-      setPhase("hold");
-      const next = window.setTimeout(() => {
-        setChars(0);
-        setIndex((i) => (i + 1) % items.length);
-      }, 3600);
-      return () => window.clearTimeout(next);
-    }
-    if (phase === "typing") {
-      if (chars >= text.length) {
-        setPhase("hold");
-        return;
-      }
-      const t = window.setTimeout(() => setChars((c) => c + 1), 26);
-      return () => window.clearTimeout(t);
-    }
-    if (phase === "hold") {
-      const t = window.setTimeout(() => setPhase("fade"), 2_000);
-      return () => window.clearTimeout(t);
-    }
-    // fade → advance after the CSS transition
-    const t = window.setTimeout(() => {
-      setChars(0);
-      setPhase("typing");
-      setIndex((i) => (i + 1) % items.length);
-    }, 450);
-    return () => window.clearTimeout(t);
-  }, [phase, chars, index, items]);
-
-  const text = items[index];
-  return (
-    <button
-      type="button"
-      className={`qc-ghost ${phase === "fade" ? "fade" : ""}`}
-      onClick={() => onPick(text)}
-      disabled={disabled}
-      aria-label={`Try: ${text}`}
-    >
-      <span className="qc-ghost-try">try</span>
-      <span className="qc-ghost-text">
-        {text.slice(0, chars)}
-        <i className="qc-ghost-caret" aria-hidden="true" />
-      </span>
-    </button>
-  );
-}
 
 // ── markdown-lite ────────────────────────────────────────────────────────────
 
@@ -512,7 +442,7 @@ function JobProposalCard({
   }
 
   if (phase === "dismissed") {
-    return <div className="qc-proposal dismissed"><X size={13} /> Proposal dismissed — nothing was run.</div>;
+    return <div className="qc-proposal dismissed"><X size={13} /> Cancelled. Nothing was run.</div>;
   }
 
   const storedCounts = Object.entries(result?.counts ?? {})
@@ -534,30 +464,27 @@ function JobProposalCard({
   return (
     <div className="qc-proposal">
       <header>
-        <Sparkles size={14} />
-        <b>Job proposal</b>
-        <span>
-          {!historyChecked
-            ? "checking previous run"
-            : phase === "done"
-              ? "already confirmed"
-              : phase === "running"
-                ? "confirmed"
-                : "requires your confirmation"}
-        </span>
+        <b>{phase === "done" ? "Sent" : phase === "running" ? "Running" : "Review and run"}</b>
       </header>
 
       {proposal.note && <p className="qc-proposal-note">{proposal.note}</p>}
 
       <dl>
         <div>
-          <dt>Circuit</dt>
+          <dt>Machine</dt>
           <dd>
-            {proposal.repository
-              ? `${proposal.repository.path} · ${proposal.repository.url.replace(/^https?:\/\/(www\.)?github\.com\//i, "")}`
-              : quote.analysis
-                ? `inline · ${quote.analysis.qubits}q · depth ${quote.analysis.depth}`
-                : "inline OpenQASM"}
+            <label className="qc-field">
+              <select value={target} disabled={locked} onChange={(event) => setTarget(event.target.value)} aria-label="Machine">
+                <option value="auto">
+                  {target === "auto" && quote.status === "ready" ? `Automatic: ${quote.backend}` : "Automatic"}
+                </option>
+                {targets.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.displayName}
+                  </option>
+                ))}
+              </select>
+            </label>
           </dd>
         </div>
         <div>
@@ -577,57 +504,15 @@ function JobProposalCard({
           </dd>
         </div>
         <div>
-          <dt>Routing</dt>
-          <dd>
-            <label className="qc-field">
-              <select value={routingMode} disabled={locked} onChange={(event) => setRoutingMode(event.target.value as typeof routingMode)} aria-label="Routing mode">
-                <option value="balanced">balanced</option>
-                <option value="cost">cost</option>
-                <option value="speed">speed</option>
-                <option value="quality">quality</option>
-              </select>
-            </label>
-          </dd>
-        </div>
-        <div>
-          <dt>Target</dt>
-          <dd>
-            <label className="qc-field">
-              <select value={target} disabled={locked} onChange={(event) => setTarget(event.target.value)} aria-label="Target backend">
-                <option value="auto">Automatic</option>
-                {targets.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.displayName} · {item.encodingLabel}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </dd>
-        </div>
-        <div>
-          <dt>Backend</dt>
-          <dd>
-            {quote.status === "loading" || (quote.status === "ready" && !overlayLive) ? (
-              <span className="qc-quote-loading"><Loader2 size={12} className="spin" /> routing…</span>
-            ) : quote.status === "ready" ? quote.backend : "—"}
-          </dd>
-        </div>
-        <div>
-          <dt>QRouter quote</dt>
+          <dt>Price</dt>
           <dd>
             {quote.status === "loading" || (quote.status === "ready" && (!overlayLive || updatingQuote)) ? (
-              <span className="qc-quote-loading"><Loader2 size={12} className="spin" /> {overlayLive && updatingQuote ? "updating…" : "quoting…"}</span>
+              <span className="qc-quote-loading"><Loader2 size={12} className="spin" /></span>
             ) : quote.status === "ready" ? (
               <b className="qc-quote-total">${quote.total?.toFixed(4)}</b>
             ) : (
-              "unavailable"
+              "—"
             )}
-          </dd>
-        </div>
-        <div>
-          <dt>Credits</dt>
-          <dd className={insufficient ? "qc-danger" : undefined}>
-            {balance === null ? "unknown" : `$${balance.toFixed(2)} available`}
           </dd>
         </div>
       </dl>
@@ -637,14 +522,103 @@ function JobProposalCard({
       )}
       {insufficient && (
         <p className="qc-proposal-error">
-          <AlertCircle size={13} /> The quote exceeds your available credits.{" "}
-          <Link href="/dashboard/billing">Add credits</Link> before running.
+          <AlertCircle size={13} /> Not enough credits. <Link href="/dashboard/billing">Add credits</Link>
         </p>
       )}
       {phase === "failed" && runError && (
         <p className="qc-proposal-error"><AlertCircle size={13} /> {runError}</p>
       )}
+      {phase === "running" && (
+        <div className="qc-progress">
+          <span className="qc-elapsed running"><Loader2 size={12} className="spin" /> {formatDuration(liveMs)}</span>
+        </div>
+      )}
 
+      {phase === "done" && result ? (
+        <div className="qc-run-result">
+          <p>
+            <Check size={14} /> <b>{result.status.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase())}</b> on <b>{backendLabel(result.backend)}</b>
+            {typeof result.total === "number" && <> · <b>${result.total.toFixed(4)}</b></>}
+            {runMs !== null && <> · <span className="qc-elapsed done">{formatDuration(runMs)}</span></>}
+          </p>
+          {storedCounts.length ? (
+            <div className="qc-counts" role="img" aria-label={`Top ${storedCounts.length} stored bitstrings`}>
+              {storedCounts.map(([state, count]) => (
+                <div key={state}>
+                  <code>|{state}⟩</code>
+                  <i style={{ width: `${Math.max(4, peakCount > 0 ? (count / peakCount) * 100 : 4)}%` }} />
+                  <b>{count.toLocaleString()}</b>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="qc-run-empty">No measurement counts stored yet.</p>
+          )}
+          <div className="qc-run-actions">
+            <div className="qc-run-downloads" role="group" aria-label="Download this job report and stored results">
+              <a href={`/api/v1/jobs/${result.id}/report/pdf`} download={`job-${result.id}-report.pdf`}>
+                <FileText size={13} />
+                Report PDF
+              </a>
+              <a href={`/api/v1/jobs/${result.id}/result`} download={`job-${result.id}.json`}>
+                <Download size={13} />
+                JSON
+              </a>
+              <a href={`/api/v1/jobs/${result.id}/result.csv`} download={`job-${result.id}.csv`}>
+                <FileSpreadsheet size={13} />
+                CSV
+              </a>
+            </div>
+            <Link href={`/dashboard/tasks?job=${result.id}`}>Open run →</Link>
+          </div>
+        </div>
+      ) : (
+        <footer>
+          <button
+            type="button"
+            className="qc-run"
+            onClick={run}
+            disabled={!historyChecked || quote.status !== "ready" || updatingQuote || phase === "running" || insufficient}
+          >
+            {!historyChecked
+              ? <><Loader2 size={14} className="spin" /> Checking…</>
+              : phase === "running"
+                ? <><Loader2 size={14} className="spin" /> Running…</>
+                : <>Run</>}
+          </button>
+          <button type="button" className="qc-dismiss" onClick={() => setPhase("dismissed")} disabled={phase === "running"}>
+            Cancel
+          </button>
+        </footer>
+      )}
+
+      <details className="qc-proposal-details">
+        <summary>Details</summary>
+        <dl>
+          <div>
+            <dt>Circuit</dt>
+            <dd>
+              {proposal.repository
+                ? `${proposal.repository.path} · ${proposal.repository.url.replace(/^https?:\/\/(www\.)?github\.com\//i, "")}`
+                : quote.analysis
+                  ? `${quote.analysis.qubits} qubits · depth ${quote.analysis.depth}`
+                  : "OpenQASM"}
+            </dd>
+          </div>
+          <div>
+            <dt>Prefer</dt>
+            <dd>
+              <label className="qc-field">
+                <select value={routingMode} disabled={locked} onChange={(event) => setRoutingMode(event.target.value as typeof routingMode)} aria-label="What to prefer">
+                  <option value="balanced">Balanced</option>
+                  <option value="cost">Lowest price</option>
+                  <option value="speed">Fastest</option>
+                  <option value="quality">Best quality</option>
+                </select>
+              </label>
+            </dd>
+          </div>
+        </dl>
       {(quote.status === "loading" || (quote.status === "ready" && phase === "review") || quote.status === "error") && (
         <div className="qc-encoding">
           <EncodingPreview
@@ -696,101 +670,7 @@ function JobProposalCard({
         </div>
       )}
 
-      {/* Live processing readout — stages come from the real encoding trace. */}
-      {phase === "running" && (
-        <div className="qc-progress">
-          <span className="qc-elapsed running"><Loader2 size={12} className="spin" /> {formatDuration(liveMs)}</span>
-          <EncodingPreview
-            encoding={quote.encoding}
-            candidates={quote.candidates}
-            explanation={quote.explanation}
-            selectedId={quote.backendId}
-            targetId={target}
-            transpilation={quote.transpilation}
-            quoteTotal={quote.total ?? null}
-            shots={shots}
-            format={quote.format ?? proposal.format}
-            routingMode={routingMode}
-            kind={proposal.constraints?.kind}
-            qubits={quote.analysis?.qubits}
-            depth={quote.analysis?.depth}
-            phase="running"
-            jobStatus="dispatching"
-          />
-          <EncodingStageStrip
-            stages={overlayExecute(quote.status === "ready" ? quote.encoding?.stages : undefined, "dispatching")}
-            compact
-            encoding={quote.status === "ready" ? quote.encoding : undefined}
-            transpilation={quote.status === "ready" ? quote.transpilation : undefined}
-            candidates={quote.status === "ready" ? quote.candidates : undefined}
-            selectedId={quote.status === "ready" ? quote.backendId : undefined}
-          />
-        </div>
-      )}
-      {phase === "failed" && runMs !== null && (
-        <div className="qc-progress">
-          <span className="qc-elapsed failed">failed after {formatDuration(runMs)}</span>
-        </div>
-      )}
-
-      {phase === "done" && result ? (
-        <div className="qc-run-result">
-          <p>
-            <Check size={14} /> Task <b>{result.status.replaceAll("_", " ")}</b> on <b>{backendLabel(result.backend)}</b>
-            {typeof result.total === "number" && <> · settled <b>${result.total.toFixed(4)}</b></>}
-            {runMs !== null && <> · <span className="qc-elapsed done">{formatDuration(runMs)}</span></>}
-          </p>
-          {storedCounts.length ? (
-            <div className="qc-counts" role="img" aria-label={`Top ${storedCounts.length} stored bitstrings`}>
-              {storedCounts.map(([state, count]) => (
-                <div key={state}>
-                  <code>|{state}⟩</code>
-                  <i style={{ width: `${Math.max(4, peakCount > 0 ? (count / peakCount) * 100 : 4)}%` }} />
-                  <b>{count.toLocaleString()}</b>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="qc-run-empty">No measurement counts stored yet.</p>
-          )}
-          <div className="qc-run-actions">
-            <div className="qc-run-downloads" role="group" aria-label="Download this job report and stored results">
-              <a href={`/api/v1/jobs/${result.id}/report/pdf`} download={`job-${result.id}-report.pdf`}>
-                <FileText size={13} />
-                Report PDF
-              </a>
-              <a href={`/api/v1/jobs/${result.id}/result`} download={`job-${result.id}.json`}>
-                <Download size={13} />
-                JSON
-              </a>
-              <a href={`/api/v1/jobs/${result.id}/result.csv`} download={`job-${result.id}.csv`}>
-                <FileSpreadsheet size={13} />
-                CSV
-              </a>
-            </div>
-            <Link href={`/dashboard/tasks?job=${result.id}`}>View task details →</Link>
-          </div>
-        </div>
-      ) : (
-        <footer>
-          <button
-            type="button"
-            className="qc-run"
-            onClick={run}
-            disabled={!historyChecked || quote.status !== "ready" || updatingQuote || phase === "running" || insufficient}
-          >
-            {!historyChecked
-              ? <><Loader2 size={14} className="spin" /> Checking previous run…</>
-              : phase === "running"
-                ? <><Loader2 size={14} className="spin" /> Routing &amp; executing…</>
-                : <>Confirm &amp; run</>}
-          </button>
-          <button type="button" className="qc-dismiss" onClick={() => setPhase("dismissed")} disabled={phase === "running"}>
-            Dismiss
-          </button>
-          <small>Charged against credits only after this confirmation.</small>
-        </footer>
-      )}
+      </details>
     </div>
   );
 }
@@ -824,14 +704,10 @@ function ThinkingBlock({ msg }: { msg: ChatMsg }) {
 // ── main component ──────────────────────────────────────────────────────────
 
 export default function QuantumChat({
-  userName,
   balance,
-  showGetStarted = false,
   routeProvider = null,
 }: {
-  userName: string;
   balance: number | null;
-  showGetStarted?: boolean;
   /** Provider chosen on the routing tab, already validated server-side. */
   routeProvider?: string | null;
 }) {
@@ -848,12 +724,6 @@ export default function QuantumChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-
-  const greeting = useMemo(() => {
-    const first = (userName.split(/[\s._-]/)[0] ?? userName).replace(/[^a-z0-9]/gi, "");
-    if (first.length < 2) return "What would you like to run?";
-    return `Hello, ${first.charAt(0).toUpperCase()}${first.slice(1)}`;
-  }, [userName]);
 
   const loadThreads = useCallback(async () => {
     try {
@@ -893,8 +763,7 @@ export default function QuantumChat({
   }, []);
 
   useEffect(() => {
-    // Only follow an actual conversation. On an empty thread this would scroll
-    // straight past the Get started panel that sits above the welcome block.
+    // Only follow an actual conversation.
     if (messages.length === 0) return;
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages]);
@@ -1007,6 +876,28 @@ export default function QuantumChat({
     const rest = text.trim();
     const message = chip ? [chipText(chip), rest].filter(Boolean).join(": ") : rest;
     if (!message || busy) return;
+
+    const pasted = chip ? null : PASTED_PROGRAM.exec(message);
+    if (pasted) {
+      const proposal: ChatProposal = {
+        name: "Circuit run",
+        circuit: message,
+        format: pasted[1] === "3" ? "openqasm3" : "openqasm2",
+        shots: 1024,
+        target: "auto",
+        routing_mode: "balanced",
+      };
+      const now = Date.now();
+      const startedAt = performance.now();
+      setInput("");
+      resetComposerHeight();
+      setMessages((current) => [
+        ...current,
+        { key: `u-${now}`, role: "user", content: message, thoughts: "", status: "done", startedAt },
+        { key: `a-${now}`, role: "assistant", content: `\`\`\`qrouter-proposal\n${JSON.stringify(proposal)}\n\`\`\``, thoughts: "", status: "done", startedAt },
+      ]);
+      return;
+    }
     setBusy(true);
     setInput("");
     setChip(null);
@@ -1189,19 +1080,19 @@ export default function QuantumChat({
             >
               <PanelLeft size={15} />
             </button>
-            <span className="qc-eyebrow"><Sparkles size={12} /> QRouter Assistant</span>
           </div>
 
           <div className="qc-scroll" ref={scrollRef}>
-            {showGetStarted && <GetStartedPanel />}
             {empty ? (
               <div className="qc-welcome">
-                <h1>{greeting}</h1>
-                {/* The composer placeholder below already says what to type,
-                    and the footnote already says nothing runs unconfirmed. */}
-                <p>Describe a job, name a connected repository, or ask about hardware and pricing.</p>
-                <GhostSuggestion items={SUGGESTIONS} onPick={send} disabled={busy} />
-                <EncodingSandbox />
+                <h1>What do you want to run?</h1>
+                <div className="qc-examples">
+                  {EXAMPLES.map((example) => (
+                    <button type="button" key={example.label} onClick={() => send(example.circuit)} disabled={busy}>
+                      {example.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="qc-thread">
@@ -1279,7 +1170,7 @@ export default function QuantumChat({
                 placeholder={
                   chip
                     ? CHIP_PLACEHOLDER
-                    : 'Describe a job, name a connected repo, or paste its URL… ("run bell-lab with 2048 shots")'
+                    : "Paste OpenQASM, or describe what to run"
                 }
                 onChange={(event) => {
                   setInput(event.target.value);
@@ -1302,9 +1193,7 @@ export default function QuantumChat({
               </button>
             )}
           </form>
-          {/* The caveat that matters is that nothing is spent without a
-              confirmation; the rest was already true of the card itself. */}
-          <p className="qc-footnote">Nothing runs until you confirm the quote.</p>
+          <p className="qc-footnote">Nothing runs until you confirm the price.</p>
         </div>
       </div>
     </div>

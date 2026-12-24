@@ -53,6 +53,8 @@ beforeEach(() => {
   db.machines.length = 0;
   resetIbmTokenCache();
   vi.stubEnv("KEY_ENCRYPTION_SECRET", "test-only-secret-that-is-long-enough-1234");
+  // Real machines are only offered by a server that can compile for them.
+  vi.stubEnv("QROUTER_COMPILER_URL", "https://compiler.test");
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
@@ -81,6 +83,16 @@ describe("stored provider keys", () => {
 });
 
 describe("who may run where", () => {
+  it("keeps real machines locked, key or not, on a server with no compiler", async () => {
+    vi.stubEnv("QROUTER_COMPILER_URL", "");
+    await saveOwnKey({ organizationId: ORG, userId: "user", provider: "ionq", apiKey: "own-key-5555", config: {} });
+    const backends = await backendsForRequest(principal, configuredBackends(), "ionq-forte-1");
+    expect(find(backends, "ionq-forte-1")).toMatchObject({ available: false, lockReason: expect.stringContaining("compiler service") });
+    // The provider's own simulator needs no compiler.
+    const simulator = await backendsForRequest(principal, configuredBackends(), "ionq-simulator");
+    expect(find(simulator, "ionq-simulator").available).toBe(true);
+  });
+
   it("locks every real machine by default", async () => {
     const backends = await backendsForRequest(principal, configuredBackends(), "ionq-forte-1");
     expect(backends.filter((backend) => backend.available).map((backend) => backend.id)).toEqual(["qci-aer-gpu"]);

@@ -3,6 +3,7 @@ import ProviderKeys from "@/components/ProviderKeys";
 import { resolvePrincipal } from "@/lib/qrouter/auth";
 import { backendsForRequest } from "@/lib/qrouter/providerAccess";
 import { loadPublicRoutingContext } from "@/lib/qrouter/routingContext";
+import { compilerConfigured } from "@/lib/qrouter/transpiler";
 
 /** What this workspace can reach: its own keys open machines the public list shows as locked. */
 async function workspaceBackends() {
@@ -20,7 +21,7 @@ export default async function ProvidersPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <div className="console-page">
-        <ProviderKeys />
+        <ProviderKeys realMachines={compilerConfigured()} />
       </div>
       <ProviderCatalog backends={backends} asOf={Date.now()} initialQuery={query.q ?? ""} />
     </>

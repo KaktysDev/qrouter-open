@@ -17,6 +17,7 @@ import { getBackend, isBuiltIn, lockMessage, platformHardwareOn } from "./catalo
 import { getIbmTopology, listIbmDevices, type IbmDevice, type IbmTopology } from "./hardware/ibm";
 import { estimateIonqCost, IONQ_MACHINES } from "./hardware/ionq";
 import { RepositorySourceError } from "./repositories";
+import { compilerConfigured, requiresQiskitCompiler } from "./transpiler";
 import type { Backend, CircuitAnalysis, NativePricing } from "./types";
 
 export { isBuiltIn, platformHardwareOn };
@@ -216,6 +217,8 @@ function platformIbmCredential() {
  * The machines one request may use.
  *
  * - The built-in simulator is always there.
+ * - A real machine is locked when the server has no compiler service, since no
+ *   key would make it run.
  * - A machine reachable with the workspace's own key is available only when it
  *   is the named target, so automatic routing never spends the user's money.
  * - Everything else is available only if this deployment's hardware is open to
@@ -233,6 +236,9 @@ export async function backendsForRequest(principal: Principal, backends: Backend
 
   const resolved = [...backends, ...discovered].map((backend): Backend => {
     if (isBuiltIn(backend.id)) return backend;
+    if (!compilerConfigured() && requiresQiskitCompiler(backend)) {
+      return { ...backend, available: false, lockReason: "this server has no compiler service for real machines yet" };
+    }
     const provider = keyProviderFor(backend);
     const hasKey = provider !== null && owned.has(provider);
     // With their own key, a user can only reach the IBM machines their instance lists.

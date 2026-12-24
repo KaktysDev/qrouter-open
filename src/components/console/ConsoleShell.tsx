@@ -28,7 +28,6 @@ import {
   MessagesSquare,
   Moon,
   PanelsTopLeft,
-  Route,
   Search,
   Settings,
   Sun,
@@ -46,7 +45,6 @@ const GROUPS: NavGroup[] = [
   {
     label: "Workspace",
     items: [
-      { href: "/dashboard/routing", label: "Execution targets", icon: Route },
       { href: "/dashboard/deploy", label: "Run a circuit", icon: MessagesSquare, exact: true },
       { href: "/dashboard/github", label: "Repositories", icon: GitBranch },
       { href: "/dashboard/tasks", label: "Activity", icon: Activity },
@@ -71,8 +69,6 @@ const HELP: NavItem[] = [
 
 // Routes that are reachable but not primary navigation still need a title.
 const EXTRA_TITLES: Record<string, string> = {
-  "/dashboard/rankings": "Rankings",
-  "/dashboard/instances": "Instances",
   "/dashboard/submit": "Run a circuit",
   "/dashboard": "Console",
   ...EXTENSION_TITLES,

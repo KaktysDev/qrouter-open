@@ -1,6 +1,4 @@
-import Link from "next/link";
 import nextDynamic from "next/dynamic";
-import { ArrowRight, Cpu, Route, Terminal } from "lucide-react";
 import QciSeriesPanel from "@/components/QciSeriesPanel";
 import { getQciView } from "@/lib/qci/v2/store";
 
@@ -35,8 +33,12 @@ export default async function QciPage() {
 
   return (
     <div className="console-page qci-page">
-      <div className="console-page-heading"><div><p className="qr-eyebrow">Research</p><h1>Quantum Compute Index</h1><p>An experimental basket of published rates and hardware proxies.</p></div><Link href="/dashboard/experiments" className="console-primary">Open experiments <ArrowRight size={14} /></Link></div>
-      <div className="console-note"><strong>Research model.</strong> This aggregate is not a job quote, a transaction benchmark, or a measure of algorithm success. Device capability and production-cost figures include modelling assumptions. Use your experiment’s quote and measured results for execution decisions.</div>
+      <div className="console-page-heading compact">
+        <div>
+          <h1>Quantum Compute Index</h1>
+          <p>What quantum computing costs, adjusted for how good the machines are. A research estimate, not a quote.</p>
+        </div>
+      </div>
       {latest ? (
         /* The hero carries four facts and one number. Everything that used to
            sit here as permanent body copy — the methodology sentence, the
@@ -81,63 +83,18 @@ export default async function QciPage() {
           </dl>
         </header>
       ) : (
-        <header className="qci-hero">
-          <p className="qci-hero-eyebrow">Research index level</p>
-          <div className="qci-hero-line">
-            <h1 className="qci-hero-empty">Awaiting the first measurement</h1>
-          </div>
-          <p className="qci-hero-note">{v2.emptyReason}</p>
-        </header>
+        <div className="qci-empty">
+          <h3>No index points yet</h3>
+          <p>{v2.emptyReason}</p>
+        </div>
       )}
 
       {latest ? (
-        <QciMap point={latest} />
-      ) : (
-        <section className="qci-map-panel">
-          <header className="qci-sec-head">
-            <div>
-              <h2>Research basket</h2>
-              <p>No research basket is drawn until a stored observation exists.</p>
-            </div>
-          </header>
-          <div className="qci-empty">
-            <h3>No index points yet</h3>
-            <p>{v2.emptyReason}</p>
-            <p>
-              No stored research snapshot is available. Job quotes do not require a public index history.
-            </p>
-          </div>
-        </section>
-      )}
-
-      <QciSeriesPanel series={v2.series} hasData={v2.hasData} emptyReason={v2.emptyReason} />
-
-      <nav className="qci-console-links" aria-label="Console system views">
-        <Link href="/dashboard/routing">
-          <Route size={15} />
-          <span>
-            <b>Execution targets</b>
-            <small>Inspect configured backend availability</small>
-          </span>
-          <ArrowRight size={13} />
-        </Link>
-        <Link href="/dashboard/api-keys">
-          <Terminal size={15} />
-          <span>
-            <b>API endpoint</b>
-            <small>Keys and request contracts</small>
-          </span>
-          <ArrowRight size={13} />
-        </Link>
-        <Link href="/dashboard/providers">
-          <Cpu size={15} />
-          <span>
-            <b>Compute network</b>
-            <small>Provider integration and capability details</small>
-          </span>
-          <ArrowRight size={13} />
-        </Link>
-      </nav>
+        <>
+          <QciMap point={latest} />
+          <QciSeriesPanel series={v2.series} hasData={v2.hasData} emptyReason={v2.emptyReason} />
+        </>
+      ) : null}
     </div>
   );
 }

@@ -557,7 +557,7 @@ export async function POST(request: Request) {
   }
   if (!isAssistantConfigured()) {
     return NextResponse.json(
-      { error: { message: "The assistant is not configured (set GEMINI_API_KEY or VULTR_INFERENCE_API_KEY on the server)." } },
+      { error: { message: "Plain-language requests are not set up on this server. Paste an OpenQASM program, starting with OPENQASM, to run it." } },
       { status: 503 },
     );
   }
