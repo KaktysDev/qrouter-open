@@ -36,10 +36,12 @@ import { inspectRepository, listRepositoryCircuitFiles, readCircuitFromRepositor
 import { loadPublicRoutingContext, loadRoutingContext } from "@/lib/qrouter/routingContext";
 import { requireScope } from "@/lib/qrouter/scopes";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { MAX_CHAT_MESSAGE, MAX_PASTED_PROGRAM, pastedProgram, proposalMessage } from "@/lib/qrouter/pastedProgram";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
+const PASTES_PER_HOUR = 120;
 
 const postSchema = z.object({
   message: z.string().trim().min(1).max(MAX_PASTED_PROGRAM),
@@ -558,7 +560,15 @@ export async function POST(request: Request) {
   }
   // Handled before anything that needs a model, so it works on a server without one.
   const program = pastedProgram(parsed.data.message);
-  if (program) return answerPastedProgram(principal, parsed.data, proposalMessage(program));
+  if (program) {
+    // Costs no model tokens, so it has its own ceiling: each one stores up to 256 KB.
+    const limit = await consumeRateLimit(`pasted-program:${principal.organizationId}`, PASTES_PER_HOUR, 3600);
+    if (!limit.allowed) {
+      return NextResponse.json({ error: { message: "Too many programs pasted this hour. Try again later, or send them through the API." } },
+        { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
+    }
+    return answerPastedProgram(principal, parsed.data, proposalMessage(program));
+  }
   if (parsed.data.message.length > MAX_CHAT_MESSAGE) {
     return NextResponse.json({ error: { message: "That message is too long (8,000 characters at most)." } }, { status: 400 });
   }
