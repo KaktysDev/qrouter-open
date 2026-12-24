@@ -301,17 +301,6 @@
 
 /* ── Unresolved business/legal facts ──────────────────────────────────── */
 
-.legal-placeholder {
-  padding: 0 4px;
-  border: 1px dashed #7d6428;
-  border-radius: 4px;
-  background: #2a2113;
-  color: #e5ad4b;
-  font-family: var(--legal-mono);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
 
 /* ── Footer navigation between the legal documents ────────────────────── */
 

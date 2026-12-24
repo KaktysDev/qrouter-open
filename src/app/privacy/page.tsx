@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import LegalPage, { Fill, Note, type LegalSection } from "@/components/legal/LegalPage";
+import LegalPage, { Email, Note, type LegalSection } from "@/components/legal/LegalPage";
 import "../legal/legal.css";
 import "../landing.css";
 
@@ -17,11 +17,7 @@ export const metadata: Metadata = {
   },
 };
 
-const LAST_UPDATED = "6 August 2026";
-
-/* TODO(legal): every <Fill /> below marks a business or legal fact that cannot
-   be derived from the codebase. Replace all of them — and delete this comment —
-   before this policy is published or linked from a signup flow. */
+const LAST_UPDATED = "24 December 2026";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -34,9 +30,8 @@ const SECTIONS: LegalSection[] = [
           website, console, and API.
         </Note>
         <p>
-          This Privacy Policy explains how <Fill name="LEGAL_ENTITY_NAME" />,{" "}
-          <Fill name="ENTITY_TYPE_AND_JURISDICTION" />, of <Fill name="COMPANY_ADDRESS" /> (
-          <strong>we</strong>, <strong>us</strong>, <strong>QRouter</strong>) collects, uses, shares,
+          This Privacy Policy explains how the team that runs QRouter (<strong>we</strong>,{" "}
+          <strong>us</strong>, <strong>QRouter</strong>) collects, uses, shares,
           and protects personal data when you use the QRouter website, the console, the HTTP API, and
           related services (the <strong>Service</strong>).
         </p>
@@ -48,15 +43,9 @@ const SECTIONS: LegalSection[] = [
         </p>
         <ul>
           <li>
-            Privacy contact: <Fill name="PRIVACY_EMAIL" />
+            Privacy contact: <Email />
           </li>
-          <li>
-            Data protection contact: <Fill name="DPO_CONTACT" />
-          </li>
-          <li>
-            EU / UK representative (Article 27 GDPR, where applicable):{" "}
-            <Fill name="EU_UK_REPRESENTATIVE" />
-          </li>
+          <li>We have not appointed a data protection officer.</li>
         </ul>
       </>
     ),
@@ -488,10 +477,9 @@ const SECTIONS: LegalSection[] = [
           the URL you supply. Data sent there leaves our control and is your responsibility.
         </p>
         <p>
-          Where a provider acts as our processor, we put a data processing agreement in place. The
-          status of those agreements and of the{" "}
-          <a href="#transfers">international transfer safeguards</a> is:{" "}
-          <Fill name="DPA_AND_TRANSFER_STATUS" />.
+          Where a provider acts as our processor, it handles the data under that provider&apos;s own
+          terms. Write to <Email /> for the current status of data processing agreements and of the{" "}
+          <a href="#transfers">international transfer safeguards</a>.
         </p>
       </>
     ),
@@ -519,7 +507,7 @@ const SECTIONS: LegalSection[] = [
           Contractual Clauses together with the UK International Data Transfer Addendum, supported by
           the technical measures under <a href="#security">how we protect your data</a>. You can ask us
           for details of the safeguards applying
-          to a specific transfer by writing to <Fill name="PRIVACY_EMAIL" />.
+          to a specific transfer by writing to <Email />.
         </p>
       </>
     ),
@@ -553,8 +541,9 @@ const SECTIONS: LegalSection[] = [
               <tr>
                 <td>Circuit source, transpiled programs, results, and artifacts</td>
                 <td>
-                  Until you release or delete the circuit, or the account is closed. Otherwise:{" "}
-                  <Fill name="RETENTION_PERIOD" />
+                  Circuits uploaded to the circuit API are deleted 90 days after upload, or sooner if you
+                  release or delete them. Jobs submitted directly, without uploading a circuit first, are
+                  kept until your account is closed or you ask us to delete them.
                 </td>
               </tr>
               <tr>
@@ -638,14 +627,13 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <p>
           Releasing or deleting a circuit through the API clears circuit content in the database and
-          removes the related encrypted artifact objects. Age-based SQL retention uses the same database
-          scrub; encrypted objects in object storage are removed on the API release and delete paths, so
-          do not treat a SQL-only scheduled purge as a complete artifact wipe.
+          removes the related encrypted artifact objects. A daily job does the same for circuits past
+          their 90-day expiry.
         </p>
         <h3>Closing your account</h3>
         <p>
           There is no self-service account deletion in the console today. To close your account and
-          have the associated personal data erased, email <Fill name="PRIVACY_EMAIL" /> from the
+          have the associated personal data erased, email <Email /> from the
           address on the account. We will confirm your identity, erase or anonymize your personal data,
           and retain only what we are legally required to keep — principally billing and tax records —
           for the period stated above.
@@ -707,7 +695,7 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <p>
           No system is completely secure. If you believe your account or a key has been compromised,
-          revoke the key and contact <Fill name="SECURITY_EMAIL" /> immediately.
+          revoke the key and contact <Email /> immediately.
         </p>
       </>
     ),
@@ -757,7 +745,7 @@ const SECTIONS: LegalSection[] = [
           </li>
         </ul>
         <p>
-          To exercise any of these, email <Fill name="PRIVACY_EMAIL" /> from the address on your
+          To exercise any of these, email <Email /> from the address on your
           account, or use the <Link href="/contact">contact form</Link>. We may ask for information to
           confirm your identity. We respond within one month, and will tell you if we need up to two
           further months because the request is complex. Exercising these rights is free unless a
@@ -800,7 +788,7 @@ const SECTIONS: LegalSection[] = [
         <p>
           You have the right to know what we collect and why, to request deletion, to request
           correction, to opt out of sale or sharing (which does not occur), and not to be discriminated
-          against for exercising these rights. Submit a request to <Fill name="PRIVACY_EMAIL" />. An
+          against for exercising these rights. Submit a request to <Email />. An
           authorized agent may submit on your behalf with proof of authorization; we will still verify
           your identity directly.
         </p>
@@ -887,7 +875,7 @@ const SECTIONS: LegalSection[] = [
         The Service is a developer and research tool intended for people aged 18 and over. It is not
         directed at children, and we do not knowingly collect personal data from anyone under 18. If
         you believe a child has provided us with personal data, contact{" "}
-        <Fill name="PRIVACY_EMAIL" /> and we will delete it.
+        <Email /> and we will delete it.
       </p>
     ),
   },
@@ -921,25 +909,12 @@ const SECTIONS: LegalSection[] = [
     title: "How to contact us",
     body: (
       <>
-        <p>
-          <Fill name="LEGAL_ENTITY_NAME" />, <Fill name="COMPANY_ADDRESS" />.
-        </p>
         <ul>
           <li>
-            Privacy requests and questions about this policy: <Fill name="PRIVACY_EMAIL" />
+            Privacy requests, security reports, and support: <Email />
           </li>
           <li>
-            Data protection contact: <Fill name="DPO_CONTACT" />
-          </li>
-          <li>
-            EU / UK representative: <Fill name="EU_UK_REPRESENTATIVE" />
-          </li>
-          <li>
-            Security reports: <Fill name="SECURITY_EMAIL" />
-          </li>
-          <li>
-            General support: <Fill name="SUPPORT_EMAIL" /> or the{" "}
-            <Link href="/contact">contact form</Link>
+            Or use the <Link href="/contact">contact form</Link>
           </li>
         </ul>
         <p>
@@ -966,9 +941,8 @@ export default function PrivacyPage() {
       }
       meta={[
         { term: "Last updated", detail: LAST_UPDATED },
-        /* TODO(legal): set the date this policy comes into force. */
-        { term: "Effective", detail: <Fill name="EFFECTIVE_DATE" /> },
-        { term: "Controller", detail: <Fill name="LEGAL_ENTITY_NAME" /> },
+        { term: "Effective", detail: "24 December 2026" },
+        { term: "Controller", detail: "The team that runs QRouter" },
         { term: "Related", detail: <Link href="/terms">Terms of Service</Link> },
       ]}
       sections={SECTIONS}

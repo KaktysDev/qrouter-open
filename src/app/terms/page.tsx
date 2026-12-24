@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import LegalPage, { Fill, Note, type LegalSection } from "@/components/legal/LegalPage";
+import LegalPage, { Email, Note, type LegalSection } from "@/components/legal/LegalPage";
 import "../legal/legal.css";
 import "../landing.css";
 
@@ -17,11 +17,7 @@ export const metadata: Metadata = {
   },
 };
 
-const LAST_UPDATED = "6 August 2026";
-
-/* TODO(legal): every <Fill /> below marks a business or legal fact that cannot
-   be derived from the codebase. Replace all of them — and delete this comment —
-   before these Terms are published or referenced in a signup flow. */
+const LAST_UPDATED = "24 December 2026";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -30,18 +26,15 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <Note>
-          These Terms are the contract between you and the company that operates QRouter. Using the
+          These Terms are the contract between you and the team that runs QRouter. Using the
           platform means you accept them.
         </Note>
         <p>
           These Terms of Service (the <strong>Terms</strong>) govern your access to and use of the
           QRouter platform, including the web console, the HTTP API at every published version, the
           command-line and language SDKs, the documentation, and the Quantum Compute Index data we
-          publish (together, the <strong>Service</strong>). The Service is operated by{" "}
-          <Fill name="LEGAL_ENTITY_NAME" />, <Fill name="ENTITY_TYPE_AND_JURISDICTION" />, registered
-          at <Fill name="COMPANY_ADDRESS" /> under registration number{" "}
-          <Fill name="COMPANY_REGISTRATION_NUMBER" /> (<strong>we</strong>, <strong>us</strong>,{" "}
-          <strong>QRouter</strong>).
+          publish (together, the <strong>Service</strong>). The Service is operated by the team that runs
+          QRouter (<strong>we</strong>, <strong>us</strong>, <strong>QRouter</strong>).
         </p>
         <p>
           By creating an account, joining the waitlist, submitting a circuit, calling the API, or
@@ -162,7 +155,7 @@ const SECTIONS: LegalSection[] = [
           view the circuits, results, and billing history of that workspace.
         </p>
         <p>
-          Keep your account information accurate. Tell us promptly at <Fill name="SUPPORT_EMAIL" /> if
+          Keep your account information accurate. Tell us promptly at <Email /> if
           you believe an account, workspace, or API key has been compromised.
         </p>
       </>
@@ -306,7 +299,7 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <p>
           Responsible security research is welcome. If you find a vulnerability, report it privately to{" "}
-          <Fill name="SECURITY_EMAIL" /> and give us a reasonable opportunity to fix it before
+          <Email /> and give us a reasonable opportunity to fix it before
           disclosing it. We will not pursue good-faith research that follows that process and does not
           access, modify, or exfiltrate other users&apos; data.
         </p>
@@ -476,8 +469,8 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           <strong>Refunds.</strong> Credits are consumed as compute is delivered, and delivered compute
-          is not refundable. Our policy for unused credit balances is:{" "}
-          <Fill name="REFUND_POLICY" />. Nothing in this section limits any non-waivable statutory
+          is not refundable. Credits you paid for and have not
+          used are refunded on request: write to <Email /> from the address on your account. Nothing in this section limits any non-waivable statutory
           refund or cancellation right you may have as a consumer under your local law.
         </p>
         <p>
@@ -493,7 +486,7 @@ const SECTIONS: LegalSection[] = [
         <p>
           <strong>Provider failures.</strong> If a provider fails to execute a job, the reservation is
           released and you are not charged. If a provider returns a degraded or unusable result but
-          reports success, contact us at <Fill name="SUPPORT_EMAIL" /> and we will review the job and
+          reports success, contact us at <Email /> and we will review the job and
           issue a ledger adjustment where we consider it warranted. We are not otherwise liable for the
           scientific quality of a provider&apos;s output.
         </p>
@@ -568,7 +561,7 @@ const SECTIONS: LegalSection[] = [
           eligible alternative exists.
         </p>
         <p>
-          Support during the pilot is provided by email at <Fill name="SUPPORT_EMAIL" />, through the{" "}
+          Support during the pilot is provided by email at <Email />, through the{" "}
           <Link href="/contact">contact form</Link>, and through the in-console report form. We aim to
           respond promptly but do not commit to a response time.
         </p>
@@ -629,7 +622,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           You may stop using the Service at any time and ask us to close your account by contacting{" "}
-          <Fill name="SUPPORT_EMAIL" />.
+          <Email />.
         </p>
         <p>
           We may suspend or terminate your access, in whole or in part, with notice where practicable
@@ -656,7 +649,7 @@ const SECTIONS: LegalSection[] = [
           Sections that by their nature should survive termination do survive it, including those
           covering your content and the license you grant us, export controls, intellectual property
           and feedback, confidentiality, disclaimers, limitation of liability, indemnification,
-          governing law and dispute resolution, and the general terms.
+          resolving disputes, and the general terms.
         </p>
       </>
     ),
@@ -708,8 +701,7 @@ const SECTIONS: LegalSection[] = [
           To the maximum extent permitted by law, our total aggregate liability arising out of or
           relating to the Service and these Terms, whether in contract, tort (including negligence), or
           otherwise, will not exceed the greater of (a) the total amount you paid us for the Service in
-          the twelve months immediately before the event giving rise to the claim, and (b){" "}
-          <Fill name="LIABILITY_CAP_FLOOR" />.
+          the twelve months immediately before the event giving rise to the claim, and (b) US$100.
         </p>
         <p>
           These limits do not apply to your obligation to pay amounts due, to either party&apos;s
@@ -764,24 +756,16 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "governing-law",
-    title: "Governing law and dispute resolution",
+    title: "Resolving disputes",
     body: (
       <>
         <p>
-          These Terms and any dispute arising out of or in connection with them or the Service,
-          including non-contractual disputes, are governed by the laws of{" "}
-          <Fill name="GOVERNING_LAW_JURISDICTION" />, without regard to its conflict-of-laws rules. The
-          United Nations Convention on Contracts for the International Sale of Goods does not apply.
+          Before starting formal proceedings, please write to <Email /> with a description of the
+          dispute so we can try to resolve it informally within 30 days.
         </p>
         <p>
-          The parties submit to the exclusive jurisdiction of{" "}
-          <Fill name="DISPUTE_RESOLUTION_FORUM" /> for the resolution of any such dispute. Either party
-          may seek injunctive or other equitable relief in any court of competent jurisdiction to
-          protect its intellectual property or confidential information.
-        </p>
-        <p>
-          Before starting formal proceedings, please contact us at <Fill name="LEGAL_NOTICES_EMAIL" />{" "}
-          with a description of the dispute so we can try to resolve it informally within 30 days.
+          Either party may seek injunctive or other equitable relief in any court of competent
+          jurisdiction to protect its intellectual property or confidential information.
         </p>
         <p>
           If you are a consumer resident in the European Union, the United Kingdom, or another
@@ -822,8 +806,7 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           <strong>Notices.</strong> We may give notice by email to the address on your account or by
-          posting in the console. Send formal notices to us at <Fill name="LEGAL_NOTICES_EMAIL" /> and
-          to <Fill name="COMPANY_ADDRESS" />.
+          posting in the console. Send formal notices to us at <Email />.
         </p>
         <p>
           <strong>Relationship.</strong> These Terms do not create a partnership, joint venture, agency,
@@ -837,23 +820,15 @@ const SECTIONS: LegalSection[] = [
     title: "How to contact us",
     body: (
       <>
-        <p>
-          <Fill name="LEGAL_ENTITY_NAME" />, <Fill name="COMPANY_ADDRESS" />.
-        </p>
         <ul>
           <li>
-            General and account support: <Fill name="SUPPORT_EMAIL" /> or the{" "}
-            <Link href="/contact">contact form</Link>
+            Support, legal notices, security reports, and privacy requests: <Email />
           </li>
           <li>
-            Legal notices: <Fill name="LEGAL_NOTICES_EMAIL" />
+            Or use the <Link href="/contact">contact form</Link>
           </li>
           <li>
-            Security reports: <Fill name="SECURITY_EMAIL" />
-          </li>
-          <li>
-            Privacy requests: <Fill name="PRIVACY_EMAIL" /> — see the{" "}
-            <Link href="/privacy#your-rights">Privacy Policy</Link>
+            How we handle personal data: the <Link href="/privacy#your-rights">Privacy Policy</Link>
           </li>
         </ul>
       </>
@@ -875,8 +850,7 @@ export default function TermsPage() {
       }
       meta={[
         { term: "Last updated", detail: LAST_UPDATED },
-        /* TODO(legal): set the date these Terms come into force. */
-        { term: "Effective", detail: <Fill name="EFFECTIVE_DATE" /> },
+        { term: "Effective", detail: "24 December 2026" },
         { term: "Applies to", detail: "The QRouter console, API, SDKs, and documentation" },
         { term: "Related", detail: <Link href="/privacy">Privacy Policy</Link> },
       ]}

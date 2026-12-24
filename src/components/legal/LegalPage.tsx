@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import TechnicalSite from "@/components/landing/TechnicalSite";
+import { CONTACT_EMAIL } from "@/lib/contactAddress";
 
 export type LegalSection = {
   /** Anchor target. Keep these stable — other pages deep-link to them. */
@@ -14,13 +15,9 @@ export type LegalMetaItem = {
   detail: ReactNode;
 };
 
-/**
- * A value that cannot be derived from the codebase and must be supplied by the
- * business before these documents are published. Rendered visibly so an
- * unfilled slot is impossible to ship by accident.
- */
-export function Fill({ name }: { name: string }) {
-  return <mark className="legal-placeholder">[[{name}]]</mark>;
+/** The published contact address, as a mail link. */
+export function Email() {
+  return <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 }
 
 /** Plain-language framing that opens a dense section. */

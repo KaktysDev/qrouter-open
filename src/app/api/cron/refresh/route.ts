@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { refreshIndex } from "@/lib/qci/v2/refresh";
+import { deleteJobArtifacts } from "@/lib/qrouter/artifacts";
 import { logRedactedError } from "@/lib/security/log";
 import { authorizeCronRequest } from "@/lib/security/secrets";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,6 +20,19 @@ async function purgeRateCounters() {
   }
 }
 
+// Circuits carry a 90-day expiry, which the privacy policy states. The database
+// clears their content; the stored artifact objects can only be removed here.
+async function purgeExpiredCircuits() {
+  try {
+    const { data, error } = await createAdminClient().rpc("purge_expired_circuits", { p_limit: 200 });
+    if (error) throw error;
+    const jobIds = ((data ?? []) as { job_ids?: string[] }[]).flatMap((row) => row.job_ids ?? []);
+    if (jobIds.length) await deleteJobArtifacts(jobIds);
+  } catch (error) {
+    logRedactedError("expired circuit purge failed", error);
+  }
+}
+
 // The cron is scheduled for the morning ET, but Vercel fires crons on a
 // best-effort schedule (can drift by many minutes), so we DON'T gate on the exact
 // time. The engine computes at most once per ET calendar day (idempotency), so
@@ -32,6 +46,7 @@ async function run(req: Request) {
   const force = url.searchParams.get("force") === "true" || req.method === "POST";
 
   await purgeRateCounters();
+  await purgeExpiredCircuits();
 
   const result = await refreshIndex({ force }).catch((error) => {
     logRedactedError("index refresh failed", error);

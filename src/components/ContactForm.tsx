@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
+import { CONTACT_EMAIL } from "@/lib/contactAddress";
 
 const MAX_MESSAGE = 2000;
-const PUBLIC_ADDRESS = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
 
 export default function ContactForm() {
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
@@ -39,6 +39,6 @@ export default function ContactForm() {
     <div className="qt-field"><label htmlFor="contact-phone">Phone</label><input id="contact-phone" name="phone" type="tel" value={form.phone} onChange={set("phone")} required minLength={5} maxLength={40} autoComplete="tel" placeholder="+1 555 000 1234" /></div>
     <div className="qt-field"><div className="qt-field-title"><label htmlFor="contact-message">Your workload or question</label><span id="message-count">{MAX_MESSAGE - form.message.length} characters left</span></div><textarea id="contact-message" name="message" value={form.message} onChange={set("message")} required maxLength={MAX_MESSAGE} aria-describedby="message-count" placeholder="What does your software need to solve?" /></div>
     <button type="submit" disabled={status === "sending"} className="qt-button qt-button-dark">{status === "sending" ? "Sending…" : "Send message"}<ArrowUpRight size={16} /></button>
-    <p className="qt-form-privacy">{PUBLIC_ADDRESS && <>You can also email <a href={`mailto:${PUBLIC_ADDRESS}`}>{PUBLIC_ADDRESS}</a>. </>}We use these details to respond to your request. See our <Link href="/privacy">Privacy Policy</Link> for retention and deletion.</p>
+    <p className="qt-form-privacy">You can also email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. We use these details to respond to your request. See our <Link href="/privacy">Privacy Policy</Link> for retention and deletion.</p>
   </form>;
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isContactEmailConfigured, sendContactEmail } from "@/lib/contact/email";
+import { CONTACT_EMAIL } from "@/lib/contactAddress";
 import { logRedactedError } from "@/lib/security/log";
 import { guardPublicForm } from "@/lib/security/public-form";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,10 +12,9 @@ export const dynamic = "force-dynamic";
 const MAX_MESSAGE = 2000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Points visitors at a public address, when the deployment publishes one. */
+/** Points visitors at the published address when the form cannot take a message. */
 function otherWay() {
-  const address = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
-  return address ? ` Please email ${address} directly.` : " Please try again later.";
+  return ` Please email ${CONTACT_EMAIL} directly.`;
 }
 
 /** Public: submit the contact / "Request access" form. */
@@ -60,13 +60,15 @@ export async function POST(req: Request) {
   const limited = await guardPublicForm(req, "contact");
   if (limited) return limited;
 
-  if (!isContactEmailConfigured()) {
+  // A message counts as received once it is in the dashboard inbox or the mail
+  // provider has accepted it. Email is a notification when both are set up.
+  const inbox = isSupabaseConfigured();
+  const mail = isContactEmailConfigured();
+  if (!inbox && !mail) {
     return NextResponse.json({ error: `The contact form is temporarily unavailable.${otherWay()}` }, { status: 503 });
   }
 
-  // Preserve the private dashboard inbox when the database is configured.
-  // Email-only deployments do not require a Supabase account.
-  if (isSupabaseConfigured()) {
+  if (inbox) {
     let admin;
     try { admin = createAdminClient(); }
     catch { return NextResponse.json({ error: "Server not configured" }, { status: 503 }); }
@@ -76,12 +78,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "We could not save your message. Please try again." }, { status: 500 });
     }
   }
-  try {
-    await sendContactEmail({ name, email, phone, message });
-  } catch {
-    // A timeout can happen after provider acceptance; do not claim inbox delivery.
-    logRedactedError("contact email failed", new Error("Email delivery was not confirmed"));
-    return NextResponse.json({ error: `Email delivery could not be confirmed.${otherWay()}` }, { status: 502 });
+  if (mail) {
+    try {
+      await sendContactEmail({ name, email, phone, message });
+    } catch {
+      logRedactedError("contact email failed", new Error("Email delivery was not confirmed"));
+      // A timeout can happen after provider acceptance; do not claim delivery
+      // when there is no inbox copy.
+      if (!inbox) return NextResponse.json({ error: `Email delivery could not be confirmed.${otherWay()}` }, { status: 502 });
+    }
   }
   return NextResponse.json({ ok: true });
 }
