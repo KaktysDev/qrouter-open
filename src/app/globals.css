@@ -1,0 +1,614 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ═════════════════════════════════════════════════════════════════════════
+   QRouter global styles.
+   One design language across the home page, the other public pages and the
+   console: black, white type, emerald #42e59e used sparingly, the system
+   font with mono data. Page skins live in landing.css (qt-),
+   dashboard/console.css (qr-), docs/docs.css and qci/qci.css.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", var(--font-geist-sans), Inter, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --bg: #000;
+  --surface: #101012;
+  --surface-raised: #1a1a1d;
+  --fg: #f5f5f7;
+  --muted: #a1a1a6;
+  --muted-dim: #86868b;
+  --line: rgba(255, 255, 255, 0.08);
+  --glass: rgba(10, 16, 13, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --accent: #42e59e;
+  --success: #4ade80;
+  --cyan: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+/* The console owns its own two-theme token set (dashboard/console.css). All it
+   needs from here is that the document itself stops asserting "dark" — native
+   scrollbars, form chrome and the overscroll gutter read from these. */
+html:has(.console-shell) {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+}
+html[data-theme="dark"]:has(.console-shell) {
+  color-scheme: dark;
+  --bg: #000000;
+  --fg: #ededed;
+}
+/* Docs carry their own two-theme token set the same way (docs/docs.css) and
+   need the same thing from here. Without this the document itself stayed on the
+   landing page's near-black, which showed through as a dark band in the
+   overscroll gutter and behind native scrollbars on a light docs page. */
+html:has(.docs-shell) {
+  color-scheme: light;
+  --bg: #fafafa;
+  --fg: #0a0a0a;
+}
+html[data-theme="dark"]:has(.docs-shell) {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --fg: #ededed;
+}
+
+/* The atmospheric backdrop is a landing-page device; the console and docs are
+   flat surfaces and its emerald/violet wash is the last remnant of the skin
+   they no longer share. */
+html:has(.console-shell) .curtain,
+html:has(.docs-shell) .curtain { display: none; }
+
+/* Brand mark edge (LogoMark). The tile is near-black by design, which is right
+   on every light surface but vanishes into the near-black console and docs
+   backgrounds in dark mode. Paint a hairline there and nowhere else, so the
+   mark stays the plain brand artwork everywhere it already reads. */
+.qr-logomark-edge { fill: none; stroke: transparent; }
+:root[data-theme="dark"] .console-shell .qr-logomark-edge,
+:root[data-theme="dark"] .docs-shell .qr-logomark-edge {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+a,
+button,
+input,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+/* A single static atmospheric layer behind pages that bring no backdrop of
+   their own (onboarding, access-denied). Sits at z-index -1. */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 560px at 78% -8%, rgba(139, 123, 255, 0.06), transparent 62%),
+    radial-gradient(900px 520px at 10% 0%, rgba(66, 229, 158, 0.055), transparent 60%),
+    linear-gradient(180deg, #030705 0%, #06110c 55%, #030705 100%);
+}
+
+/* Restrained, mostly opaque surfaces. */
+.glass,
+.glass-strong,
+.glass-panel {
+  background: linear-gradient(165deg, rgba(14, 21, 17, 0.9), rgba(7, 11, 9, 0.94));
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 60px -30px rgba(0, 0, 0, 0.8);
+}
+
+.glass-strong,
+.glass-panel {
+  border-color: rgba(255, 255, 255, 0.13);
+}
+
+.glass-hover {
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.glass-hover:hover {
+  background: var(--surface-raised);
+  border-color: rgba(66, 229, 158, 0.35);
+  box-shadow: 0 18px 52px rgba(0, 0, 0, 0.35), 0 0 24px rgba(66, 229, 158, 0.12);
+}
+
+/* Legacy class retained without the attention-seeking sweep. */
+.sheen {
+  position: relative;
+}
+
+.btn {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding-inline: 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(66, 229, 158, 0.9);
+  outline-offset: 3px;
+}
+
+.btn-glass {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--fg);
+}
+
+.btn-glass:hover {
+  background: rgba(139, 123, 255, 0.14);
+  border-color: rgba(139, 123, 255, 0.5);
+}
+
+.btn-solid {
+  background: linear-gradient(120deg, #42e59e, #35c98a);
+  color: #04120b;
+  border-color: transparent;
+  box-shadow: 0 0 24px rgba(66, 229, 158, 0.18);
+}
+
+.btn-solid:hover {
+  box-shadow: 0 6px 34px rgba(66, 229, 158, 0.32);
+  transform: translateY(-1px);
+}
+
+.btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.serif {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.text-silver,
+.text-gradient {
+  color: var(--fg);
+}
+
+.text-glow,
+.text-glow-strong {
+  text-shadow: none;
+}
+
+.mono-label {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.66rem;
+  font-weight: 650;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hairline {
+  height: 1px;
+  width: 100%;
+  background: var(--line);
+}
+
+/* ── Public subpages (history / pricing / contact / access-denied) ─────── */
+
+.qci-subpage {
+  isolation: isolate;
+}
+
+.qci-subpage-hero {
+  position: relative;
+  z-index: 0;
+}
+
+.qci-subpage-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -2.5rem;
+  border-inline: 1px solid rgba(255, 255, 255, 0.045);
+  background-image:
+    radial-gradient(760px 380px at 78% 30%, rgba(66, 229, 158, 0.1), transparent 70%),
+    radial-gradient(520px 300px at 12% 65%, rgba(139, 123, 255, 0.07), transparent 70%);
+}
+
+.qci-subpage .mono-label { color: var(--accent); }
+.qci-subpage .mono-label > span { background: var(--accent); box-shadow: 0 0 10px rgba(66, 229, 158, 0.8); }
+
+.qci-subpage-title {
+  font-size: clamp(2.7rem, 6vw, 4.6rem);
+  font-weight: 570;
+  line-height: 1.0;
+  letter-spacing: -0.04em;
+}
+
+.qci-subpage-lede { color: var(--muted); font-size: 1.02rem; line-height: 1.65; }
+
+.qci-subpage section > h2 {
+  font-weight: 560;
+  letter-spacing: -0.035em;
+}
+
+.qci-subpage input,
+.qci-subpage textarea {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(2, 6, 4, 0.72);
+  color: var(--fg);
+  transition: border-color 150ms ease;
+}
+.qci-subpage input:focus,
+.qci-subpage textarea:focus { border-color: rgba(66, 229, 158, 0.55); }
+
+.qci-subpage table thead { color: var(--accent); }
+.qci-subpage table tbody tr:hover { background: rgba(66, 229, 158, 0.035); }
+
+.qci-site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-top: 1px solid var(--line);
+  padding-block: 2rem;
+}
+
+@media (max-width: 640px) {
+  .qci-site-footer { flex-direction: column; }
+  .qci-subpage-hero::before { inset-inline: -1.5rem; }
+  .qci-subpage-title { font-size: clamp(2.4rem, 11vw, 3.4rem); }
+}
+
+/* ── Light editorial skin for public subpages (history / pricing) ─────────
+   Matches the landing's white system. Scoped to .qci-light so the dark
+   dashboard/console tokens stay untouched. Docs carries its own light skin in
+   docs.css; contact intentionally keeps the dark treatment for now. The
+   subpage markup hard-codes dark utilities (text-white, glass, border-white),
+   so alongside remapping the shared tokens we neutralize those here rather
+   than editing every line of JSX. */
+.qci-light {
+  --bg: #f8f8f5;
+  --fg: #111612;
+  --muted: #626963;
+  --muted-dim: #8a918b;
+  --accent: #009c63;
+  color: var(--fg);
+}
+
+/* Full-bleed light backdrop behind the width-constrained <main>. */
+.qci-light::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: #f8f8f5;
+  background-image:
+    linear-gradient(rgba(17, 22, 18, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(17, 22, 18, 0.018) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.qci-light .qci-subpage-hero::before {
+  border-inline-color: #d9ddd8;
+  background-image:
+    radial-gradient(760px 380px at 78% 30%, rgba(0, 156, 99, 0.05), transparent 70%),
+    radial-gradient(520px 300px at 12% 65%, rgba(50, 85, 69, 0.04), transparent 70%);
+}
+
+/* Neutralize hard-coded white text / borders / fills from the dark markup. */
+.qci-light .text-white { color: var(--fg); }
+.qci-light .text-white\/85 { color: #2b332d; }
+.qci-light .text-white\/70 { color: var(--accent); }
+.qci-light .hover\:text-white:hover { color: var(--fg); }
+.qci-light .text-emerald-300\/70 { color: var(--accent); }
+.qci-light .border-white\/10 { border-color: #d9ddd8; }
+.qci-light .border-white\/15 { border-color: #d9ddd8; }
+.qci-light .bg-white\/5 { background-color: #f1f4f2; }
+.qci-light .bg-white\/10 { background-color: #dfe3df; }
+.qci-light .bg-emerald-400\/70 { background-color: var(--accent); }
+
+/* Restyle the dark glass panels into flat white editorial cards. */
+.qci-light .glass,
+.qci-light .glass-panel {
+  background: #fff;
+  border: 1px solid #d9ddd8;
+  border-radius: 0;
+  box-shadow: 0 20px 55px rgba(28, 58, 39, 0.07);
+}
+.qci-light .glass-hover:hover {
+  background: #fff;
+  border-color: #b7c0b9;
+  box-shadow: 0 20px 55px rgba(28, 58, 39, 0.07);
+}
+
+.qci-light .qci-site-footer { border-color: #d9ddd8; }
+
+/* The pricing page's chart. Same component, same series and same number as the
+   console tab — it just takes this page's ink instead of the console's. */
+.pricing-chart {
+  color: var(--fg);
+  --qcx-hollow: #ffffff;
+  --qcx-halo: rgba(17, 22, 18, 0.1);
+}
+
+::selection {
+  background: rgba(66, 229, 158, 0.3);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   QciChart (.qcx) — the platform's only price chart.
+
+   Lives in globals.css rather than in landing.css or console.css because the
+   same component draws the index on the landing page, the pricing page and the
+   console, and those three had drifted onto three different renderers showing
+   three different numbers.
+
+   It has NO colours of its own. The line, the wash and every mark are
+   `currentColor`, so the chart takes the ink of whatever it is dropped into and
+   is correct in both console themes and on the dark landing page without a
+   single per-host override.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+.qcx {
+  position: relative;
+  width: 100%;
+  color: var(--qcx-ink, currentColor);
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.qcx > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The opening value. Faint at rest; it firms up while the cursor is down so the
+   thing you measure against is legible exactly when you are measuring. */
+.qcx-base {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+  opacity: 0.16;
+  transition: opacity 220ms ease;
+}
+.qcx[data-hover="true"] .qcx-base { opacity: 0.3; }
+
+.qcx-wash { opacity: 0.9; }
+
+.qcx-line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* pathLength=1 normalises the draw regardless of how long the real path is,
+     so a 4-point line and a 400-point line take the same time to arrive. */
+  animation: qcxDraw 900ms cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+
+.qcx-guide {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.22;
+}
+
+/* Dots are HTML, not SVG: the viewBox is stretched non-uniformly, which would
+   turn an SVG circle into an ellipse of whatever aspect the panel happens to be. */
+.qcx-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: currentColor;
+  pointer-events: none;
+}
+.qcx-dot.last::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.45;
+  animation: qcxPing 3.2s ease-out infinite;
+}
+/* A provisional point is drawn hollow — thin coverage should not look settled. */
+.qcx-dot.last[data-provisional="true"] {
+  background: var(--qcx-hollow, transparent);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.qcx-dot.cursor {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  box-shadow: 0 0 0 3px var(--qcx-halo, rgba(127, 127, 127, 0.18));
+  animation: qcxPop 180ms ease-out;
+}
+
+.qcx-readout {
+  position: absolute;
+  top: 0;
+  display: grid;
+  gap: 0.12rem;
+  margin-left: 0.7rem;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: qcxIn 160ms ease-out;
+}
+.qcx-readout[data-flip="true"] {
+  margin-left: 0;
+  transform: translateX(-100%);
+  padding-right: 0.7rem;
+  text-align: right;
+}
+.qcx-readout b {
+  color: currentColor;
+  font: 560 0.82rem/1 var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+.qcx-readout small {
+  color: currentColor;
+  font: 0.58rem/1 var(--font-mono), monospace;
+  letter-spacing: 0.04em;
+  opacity: 0.55;
+  text-transform: uppercase;
+}
+
+/* The y-scale: the observed high and low, each parked at its own height on the
+   right edge. Only rendered when the series varies — see the note in the
+   component about not printing a synthetic range as if it were measured. */
+.qcx-scale {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  padding-left: 0.5rem;
+  color: currentColor;
+  font: 0.6rem var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.3;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.qcx:hover .qcx-scale { opacity: 0.6; }
+
+/* The x-axis, such as it is: the two ends of the window, sitting inside the
+   plot's bottom padding so they cost the chart no height. Ghosted until the
+   chart is under the cursor, like every other label in this design. */
+.qcx-dates {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  color: currentColor;
+  font: 0.55rem var(--font-mono), monospace;
+  letter-spacing: 0.06em;
+  opacity: 0.35;
+  pointer-events: none;
+  text-transform: uppercase;
+  transition: opacity 200ms ease;
+}
+.qcx:hover .qcx-dates { opacity: 0.7; }
+.qcx-dates i { font-style: normal; }
+
+.qcx-empty {
+  display: grid;
+  height: 100%;
+  margin: 0;
+  place-items: center;
+  color: currentColor;
+  font-size: 0.72rem;
+  opacity: 0.5;
+}
+
+@keyframes qcxDraw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes qcxPing {
+  0% { transform: scale(1); opacity: 0.45; }
+  70%, 100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes qcxPop {
+  from { transform: scale(0.4); }
+}
+@keyframes qcxIn {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  /* The global rule above zeroes the draw animation, which would leave the line
+     stuck on its `from` keyframe — a fully offset dash, i.e. invisible. Drop the
+     dash entirely instead. */
+  .qcx-line { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
+  .qcx-dot.last::after { display: none; }
+}

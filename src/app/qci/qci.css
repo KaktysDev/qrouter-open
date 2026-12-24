@@ -1,0 +1,74 @@
+/* The public index page. Scoped to .qi-page so it can live on its own host.
+   Same black, white and green as the main site, in one readable column. */
+html:has(.qi-page),
+html:has(.qi-page) body { color-scheme: dark; background: #000; color: #f5f5f7; }
+html:has(.qi-page) .curtain { display: none; }
+html:has(.qi-page)::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border: 3px solid transparent; background-clip: padding-box; }
+
+.qi-page {
+  --ink: #f5f5f7; --muted: #a1a1a6; --line: rgba(255, 255, 255, 0.12); --paper: #101012; --accent: #42e59e; --accent-text: #42e59e;
+  width: min(100%, 768px); min-height: 100vh; margin-inline: auto; padding-inline: 24px; color: var(--ink);
+  font: 16px/1.6 var(--font-sans);
+}
+.qi-page a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.qi-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* The global selection style is white text for the dark site. */
+.qi-page ::selection { color: #000; background: #42e59e; }
+.qi-page p { margin: 0 0 12px; }
+.qi-page section { padding-block: 40px; border-top: 1px solid var(--line); }
+.qi-page h1, .qi-page h2 { margin: 0; line-height: 1.25; letter-spacing: -0.02em; font-weight: 600; }
+.qi-page h1 { font-size: 30px; }
+.qi-page h2 { margin-bottom: 16px; font-size: 21px; }
+
+.qi-nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; }
+.qi-nav nav { display: flex; gap: 20px; }
+.qi-page .qi-nav a { color: var(--ink); text-decoration: none; }
+.qi-page .qi-nav .qi-brand { font-weight: 700; font-size: 19px; letter-spacing: -0.03em; }
+.qi-page .qi-nav nav a:hover { text-decoration: underline; }
+
+.qi-page .qi-intro { padding-top: 40px; border-top: 0; }
+.qi-page .qi-lead { margin-top: 8px; color: var(--muted); font-size: 18px; }
+.qi-headline { margin-top: 24px; padding: 24px; border-radius: 12px; background: var(--paper); }
+.qi-page .qi-price { margin: 0 0 4px; font-size: 52px; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.qi-price span { color: var(--muted); font-size: 18px; font-weight: 400; letter-spacing: 0; }
+.qi-page .qi-facts { margin: 0; color: var(--muted); }
+.qi-facts span { display: block; }
+.qi-page .qi-provisional { margin: 16px 0 0; padding-left: 12px; border-left: 3px solid var(--accent); }
+
+.qi-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.qi-table th, .qi-table td { padding: 10px 0; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.qi-table th:first-child { text-align: left; font-weight: 500; white-space: normal; }
+.qi-table thead th { color: var(--muted); font-size: 14px; font-weight: 500; }
+.qi-table th + td, .qi-table td + td, .qi-table td + th, .qi-table th + th { padding-left: 24px; }
+.qi-table abbr { color: var(--muted); text-decoration: none; }
+.qi-table tr[data-carried="true"] .qi-bar { opacity: 0.5; }
+.qi-table .qi-bar-cell { width: 34%; text-align: left; }
+.qi-bar { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+.qi-page .qi-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
+
+.qi-page .qcx { margin-top: 16px; color: var(--accent); --qcx-hollow: #000; --qcx-halo: rgba(66, 229, 158, 0.2); }
+.qi-page .qcx-dates, .qi-page .qcx-scale { color: var(--muted); font-size: 13px; opacity: 1; text-transform: none; letter-spacing: 0; }
+.qi-page .qcx:hover .qcx-dates, .qi-page .qcx:hover .qcx-scale { opacity: 1; }
+.qi-page .qcx-readout b { color: var(--ink); font-size: 15px; }
+.qi-page .qcx-readout small { color: var(--muted); font-size: 13px; opacity: 1; text-transform: none; }
+
+.qi-page details { margin-top: 8px; }
+.qi-page summary { cursor: pointer; font-weight: 500; }
+.qi-page details[open] summary { margin-bottom: 12px; }
+.qi-page details p { color: var(--muted); }
+
+.qi-page .qi-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 16px; }
+.qi-page a.qi-button { padding: 10px 20px; border: 1px solid var(--accent); border-radius: 40px; background: var(--accent); color: #000; font-weight: 500; text-decoration: none; }
+.qi-page a.qi-button-quiet { border-color: rgba(255, 255, 255, 0.24); background: transparent; color: var(--ink); }
+.qi-page pre { margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: var(--paper); font: 14px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.qi-footer { padding-block: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+/* A phone has room for the name and the two numbers, not for the bars. */
+@media (max-width: 560px) {
+  .qi-page { padding-inline: 18px; }
+  .qi-table .qi-bar-cell { display: none; }
+  .qi-table th + td, .qi-table td + td, .qi-table td + th, .qi-table th + th { padding-left: 14px; }
+  .qi-headline { padding: 18px; }
+  .qi-page .qi-price { font-size: 44px; }
+}

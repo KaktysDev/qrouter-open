@@ -1,0 +1,17 @@
+{
+  "name": "@qrouter/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for the QRouter quantum execution API",
+  "license": "MIT",
+  "homepage": "https://qrouter.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KaktysDev/qrouter-open.git",
+    "directory": "sdk/typescript"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc" },
+  "devDependencies": { "typescript": "^5.6.2" }
+}

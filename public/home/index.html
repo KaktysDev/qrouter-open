@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>QRouter: the right computer for your quantum program</title>
+<meta name="description" content="Send a quantum program. QRouter picks a computer and shows the price. Open source.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 32 32' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='32' height='32' rx='9' fill='%230d100e'/%3E%3Cpath d='M-2 21.8H6.9A2.5 2.5 0 0 0 9.4 19.3V12.1A2.5 2.5 0 0 1 11.9 9.6H18.7A2.5 2.5 0 0 1 21.2 12.1V34' stroke='%2342e59e' stroke-width='3.4'/%3E%3Ccircle cx='21.2' cy='21.8' r='2.3' fill='%2342e59e'/%3E%3Crect x='.5' y='.5' width='31' height='31' rx='8.5' stroke='%2342e59e' stroke-opacity='.35'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..800&family=Space+Grotesk:wght@400..700&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/home/home.css">
+<noscript><style>.over{position:absolute;top:0;left:0;width:100%}.step,.as .step,.qx{height:auto}.step .pin,.qx .pin{position:relative}.view[hidden]{display:block}.tag{display:none}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#router">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="blueprint" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+    <feGaussianBlur stdDeviation=".7"/><feColorMatrix values=".3 .5 .2 0 0 .3 .5 .2 0 0 .3 .5 .2 0 0 0 0 0 1 0"/>
+    <feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true"/>
+    <feColorMatrix values="1.4 0 0 0 0 4.8 0 0 0 0 3.1 0 0 0 0 0 0 0 0 1"/>
+  </filter>
+</svg>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header>
+  <a class="brand" href="#router"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0d100e"/><path d="M-2 21.8H6.9A2.5 2.5 0 0 0 9.4 19.3V12.1A2.5 2.5 0 0 1 11.9 9.6H18.7A2.5 2.5 0 0 1 21.2 12.1V34" stroke="#42e59e" stroke-width="3.4"/><circle cx="21.2" cy="21.8" r="2.3" fill="#42e59e"/><rect x=".5" y=".5" width="31" height="31" rx="8.5" stroke="#42e59e" stroke-opacity=".35"/></svg>QRouter</a>
+  <nav class="tabs" aria-label="Sites"><a href="#router" aria-current="page">Router</a><a href="#agency">Agency</a><a href="#qci">QCI</a><i class="mark" aria-hidden="true"></i></nav>
+  <span class="end">
+    <a class="quiet" href="/signin">Sign in</a>
+    <a class="quiet" href="https://github.com/KaktysDev/qrouter-open" target="_blank" rel="noopener">GitHub</a>
+    <a class="btn small" id="cta-open" href="/dashboard">Open platform</a>
+    <button class="btn small" id="cta-contact" type="button" data-contact>Contact the team</button>
+  </span>
+</header>
+
+<!-- ═════════ ROUTER ═════════ -->
+<main class="view" id="view-router">
+<div id="descent" data-stage>
+  <div class="over">
+    <div class="tags" aria-hidden="true">
+      <div class="tag" data-m="0"><div><em>Winner</em>Simulator</div></div>
+      <div class="tag" data-m="1"><div><em>Winner</em>Computer A</div></div>
+      <div class="tag" data-m="2"><div><em>Winner</em>Computer B</div></div>
+      <div class="tag" data-m="3"><div><em>Winner</em>Computer C</div></div>
+      <div class="tag" data-m="4"><div><em>Winner</em>Computer D</div></div>
+    </div>
+  </div>
+
+  <div class="flow">
+    <section class="hero" id="top"><div class="wrap">
+      <h1 tabindex="-1" data-reveal>The right computer for your quantum program.</h1>
+      <nav class="doors" aria-label="Start here">
+        <a class="door" href="/dashboard" data-reveal><b>Router</b><span>Run your quantum circuits on <strong>any</strong> provider&nbsp;&ndash; including the cheapest quantum simulator.</span><i aria-hidden="true">&rsaquo;</i></a>
+        <a class="door" href="#agency" data-reveal><b>Agency</b><span>Integrate quantum into your business.</span><i aria-hidden="true">&rsaquo;</i></a>
+        <a class="door" href="#qci" data-reveal><b>Price index</b><span>See how the quantum benchmark is made.</span><i aria-hidden="true">&rsaquo;</i></a>
+      </nav>
+    </div></section>
+
+    <section class="step" id="s1"><div class="pin"><div class="wrap in">
+      <h2 data-reveal>Send your program.</h2>
+      <p class="sub" data-reveal>One file. We check it first.</p>
+      <div class="slot"><div class="card" id="card"><b>Your program</b><span>coins.qasm</span></div></div>
+    </div></div></section>
+
+    <section class="step" id="s2"><div class="pin"><div class="wrap in">
+      <h2 data-reveal>We pick the computer.</h2>
+      <div class="modes" id="modes" role="group" aria-label="What matters most to you"><button type="button" aria-pressed="true">Cheapest</button><button type="button" aria-pressed="false">Fastest</button><button type="button" aria-pressed="false">Best quality</button></div>
+      <p class="sub" role="status" id="winsay">Cheapest: the simulator wins.</p>
+      <p class="note">Illustration</p>
+    </div></div></section>
+
+    <section class="step" id="s3"><div class="pin"><div class="wrap in">
+      <h2 data-reveal>See the price.</h2>
+      <p class="sub" data-reveal>Before anything runs.</p>
+      <div class="tagrig" id="tagrig"><div class="str"></div><div class="ptag"><b id="price">$0.015</b><span>Example: simulator run</span></div></div>
+    </div></div></section>
+
+    <section class="step" id="s4"><div class="pin"><div class="wrap in">
+      <h2 data-reveal>Get your result.</h2>
+      <p class="sub" data-reveal>Two coins that always match.</p>
+      <div class="coins" id="coins" role="img" aria-label="Two quantum coins that always land on the same side"></div>
+      <button type="button" class="btn ghost" id="flip">Flip again</button>
+    </div></div></section>
+  </div>
+</div>
+
+<div class="solid">
+  <section class="block wrap center" id="real">
+    <h2 data-reveal>Practice first.<br><span class="dim">Real machines next.</span></h2>
+    <div class="twin" id="twin">
+      <figure class="sim" data-reveal><img src="/home/img/quantum-processor.webp" alt="A drawing of a quantum chip"><figcaption>Practice</figcaption></figure>
+      <figure data-reveal><img src="/home/img/quantum-processor.webp" alt="A quantum chip in a gold frame"><figcaption>Real</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="block wrap center" id="open">
+    <h2 data-reveal>Open source.</h2>
+    <p class="sub" data-reveal>MIT licensed.</p>
+    <div class="row" data-reveal>
+      <button type="button" class="btn ghost copy" data-copy="npx qrouter.app"><span>npx qrouter.app</span><span aria-live="polite">Copy</span></button>
+      <a class="more" href="https://github.com/KaktysDev/qrouter-open" target="_blank" rel="noopener">View on GitHub &rsaquo;</a>
+    </div>
+  </section>
+
+  <section class="block wrap center" id="company">
+    <h2 data-reveal>Running a large company?</h2>
+    <p class="sub" data-reveal>We test quantum against what you use today.</p>
+    <div class="ph3" data-ph>
+      <figure data-reveal><img src="/home/img/manufacturing.webp" alt="A robot arm on a production line"><figcaption>Making</figcaption></figure>
+      <figure data-reveal><img src="/home/img/energy.webp" alt="Wind turbines at sunset"><figcaption>Powering</figcaption></figure>
+      <figure data-reveal><img src="/home/img/networks.webp" alt="A mobile network tower"><figcaption>Connecting</figcaption></figure>
+    </div>
+    <div class="row" data-reveal><button type="button" class="btn" data-contact>Contact the team</button><a class="more" href="#agency">See the Agency &rsaquo;</a></div>
+  </section>
+</div>
+</main>
+
+<!-- ═════════ QCI ═════════ -->
+<main class="view" id="view-qci" hidden>
+<div data-stage id="qstage">
+  <div class="over" aria-hidden="true"><div id="qtags"></div></div>
+  <section class="qh" id="qtop"><div class="wrap">
+    <h1 tabindex="-1"><b id="qnum">&nbsp;</b><span id="qlead">What quantum computing costs, adjusted for how good the machines are.</span></h1>
+    <p class="qhow" id="qhow">&nbsp;</p>
+    <p class="note" id="qnote">Provisional &middot; 23 Dec 2026</p>
+  </div></section>
+  <section class="qx" id="qx"><div class="pin"><div class="wrap in">
+    <h2 data-reveal>Compare machines.</h2>
+    <div class="qls" id="qls" role="group" aria-label="Machines"></div>
+  </div></div></section>
+</div>
+<div class="solid">
+  <section class="block wrap center" id="flat" hidden>
+    <h2 id="flathead" data-reveal>The index since August.</h2>
+    <p class="sub" data-reveal>Price adjusted for machine quality.</p>
+    <svg id="flatsvg" role="img" aria-label="The index level over time"></svg>
+    <p class="note" id="flatnote"></p>
+  </section>
+  <section class="block wrap center" id="method">
+    <h2 data-reveal>How it works.</h2>
+    <ol class="three">
+      <li data-reveal><b>Collect</b><span>Published hourly prices.</span></li>
+      <li data-reveal><b>Weigh</b><span>Some machines count for more.</span></li>
+      <li data-reveal><b>Track</b><span>Each machine against its own past.</span></li>
+    </ol>
+    <div class="row" data-reveal>
+      <a class="btn" href="/qci">Open the live index</a>
+      <a class="more" href="https://github.com/KaktysDev/qrouter-open/blob/main/docs/QCI-METHODOLOGY.md" target="_blank" rel="noopener">Read the method &rsaquo;</a>
+      <a class="more" href="/api/qci">Get the data &rsaquo;</a>
+    </div>
+  </section>
+</div>
+</main>
+
+<!-- ═════════ AGENCY ═════════ -->
+<main class="view" id="view-agency" hidden>
+<div data-stage id="astage">
+  <section class="ah" id="atop"><div class="wrap">
+    <h1 tabindex="-1" data-reveal>Would quantum do it better?</h1>
+    <p class="sub" data-reveal>We find out, on your software.</p>
+    <div class="row" data-reveal><button type="button" class="btn" data-contact>Contact the team</button></div>
+  </div></section>
+  <div class="as" id="asteps">
+    <section class="step"><div class="pin"><div class="wrap in"><h2 data-reveal>Scope</h2><p class="sub" data-reveal>We choose one part of your software.</p><div class="gfx" data-gfx="scope" aria-hidden="true"></div></div></div></section>
+    <section class="step"><div class="pin"><div class="wrap in"><h2 data-reveal>Compare</h2><p class="sub" data-reveal>Quantum against the best way you have today.</p><div class="gfx" data-gfx="compare" aria-hidden="true"></div></div></div></section>
+    <section class="step"><div class="pin"><div class="wrap in"><h2 data-reveal>Verify</h2><p class="sub" data-reveal>We run it again and again, and keep the record.</p><div class="gfx" data-gfx="verify" aria-hidden="true"></div></div></div></section>
+    <section class="step"><div class="pin"><div class="wrap in"><h2 data-reveal>Propose</h2><p class="sub" data-reveal>You get a clear recommendation.</p><div class="gfx" data-gfx="propose" aria-hidden="true"></div></div></div></section>
+  </div>
+</div>
+<div class="solid">
+  <section class="block wrap center" id="ask">
+    <h2 data-reveal>Closed pilot.</h2>
+    <div class="ph3" data-ph>
+      <figure data-reveal><img src="/home/img/manufacturing.webp" alt="A robot arm on a production line"><figcaption>Making</figcaption></figure>
+      <figure data-reveal><img src="/home/img/energy.webp" alt="Wind turbines at sunset"><figcaption>Powering</figcaption></figure>
+      <figure data-reveal><img src="/home/img/networks.webp" alt="A mobile network tower"><figcaption>Connecting</figcaption></figure>
+    </div>
+    <div class="row" data-reveal><button type="button" class="btn big" data-contact>Contact the team</button></div>
+  </section>
+</div>
+</main>
+
+<footer><div class="wrap"><a href="#router">Router</a><a href="#qci">Price index</a><a href="#agency">Agency</a><a href="https://github.com/KaktysDev/qrouter-open" target="_blank" rel="noopener">GitHub</a><a href="/docs">Docs</a><a href="/research">Research</a><a href="/pricing">Value</a><a href="/contact">Contact</a><a href="/signin">Sign in</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><span>MIT licensed</span></div><span class="word" aria-hidden="true">QRouter</span></footer>
+
+<dialog id="contact" aria-labelledby="contact-title">
+  <form id="form">
+    <div class="top"><h2 id="contact-title">Contact the team</h2><button class="x" type="button" id="close" aria-label="Close">&times;</button></div>
+    <div class="two"><label>Name<input name="name" autocomplete="name" maxlength="120" required autofocus></label><label>Work email<input name="email" type="email" autocomplete="email" maxlength="200" required></label></div>
+    <div class="two"><label>Company<input name="company" autocomplete="organization" maxlength="200"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" minlength="5" maxlength="40" required></label></div>
+    <label>What is slow or expensive today?<textarea name="fn" rows="3" maxlength="1700"></textarea></label>
+    <button class="btn">Send</button><p id="formmsg" role="status"></p>
+  </form>
+</dialog>
+
+<script src="/home/fx/field.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="/home/home.js"></script>
+<script src="/home/fx/steps.js"></script>
+</body>
+</html>

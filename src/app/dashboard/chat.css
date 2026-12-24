@@ -1,0 +1,763 @@
+/* ═════════════════════════════════════════════════════════════════════════
+   QRouter console assistant — the Deploy tab.
+
+   Same rules as console.css, and for the same reason:
+     · Neutral surfaces only. Every colour resolves from a --qr-* token, so
+       both themes come for free. Hard-coding a hex here breaks one of them.
+     · Status hues (green / amber / red) are the only colours, and they only
+       appear on things that have a state: a run's progress, an error, a
+       destructive action.
+     · No gradients, no glows, no coloured shadows.
+
+   Layout: a fixed-height two-column surface — a persistent thread rail on the
+   left (collapsible via `.rail-collapsed`) and the conversation on the right.
+   The page itself never scrolls; `.qc-scroll` does.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+.qc-page {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  height: calc(100vh - var(--qr-topbar-h));
+  flex-direction: column;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+  animation: none;
+}
+
+.qc-shell { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.qc-body { display: flex; min-height: 0; flex: 1; }
+
+/* Desktop keeps the rail in the layout flow, so the scrim never applies. */
+.qc-rail-scrim { display: none; }
+
+/* ── Thread rail ──────────────────────────────────────────────────────────
+   Persistent history: open a thread, rename it inline, delete it. Collapsing
+   animates the width to zero rather than unmounting, so the scroll position
+   of the list survives a toggle. */
+
+.qc-history {
+  display: flex;
+  width: 248px;
+  flex: none;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid var(--qr-line);
+  background: var(--qr-bg);
+  transition: width 180ms ease, opacity 140ms ease;
+}
+.qc-shell.rail-collapsed .qc-history { width: 0; border-right-color: transparent; opacity: 0; }
+
+.qc-history-head { flex: none; padding: 0.7rem 0.7rem 0.5rem; }
+.qc-new-chat {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--qr-line-strong);
+  border-radius: var(--qr-radius-sm);
+  background: var(--qr-panel);
+  color: var(--qr-text);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease;
+}
+.qc-new-chat:hover { background: var(--qr-hover); border-color: var(--qr-line-strong); }
+
+.qc-history-label {
+  flex: none;
+  margin: 0.3rem 0 0.3rem;
+  padding: 0 0.95rem;
+  color: var(--qr-dim);
+  font: 600 0.8125rem var(--font-sans), sans-serif;
+
+
+  white-space: nowrap;
+}
+
+.qc-history-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.5rem 0.8rem; scrollbar-width: thin; }
+.qc-history-hint { display: block; padding: 0.3rem 0.45rem; color: var(--qr-dim); font-size: 0.8125rem; line-height: 1.55; }
+.qc-history-hint code { color: var(--qr-text); font: 0.8125rem var(--qr-mono); }
+
+.qc-history-row {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 0.15rem;
+  border-radius: var(--qr-radius-sm);
+  transition: background-color 120ms ease;
+}
+.qc-history-row:hover { background: var(--qr-hover); }
+.qc-history-row.active { background: var(--qr-selected); }
+.qc-history-row.active .qc-history-open { color: var(--qr-text); font-weight: 550; }
+
+.qc-history-open {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  padding: 0.42rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--qr-muted);
+  font-size: 0.9375rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.qc-history-actions { display: flex; flex: none; gap: 0.1rem; padding-right: 0.2rem; opacity: 0; }
+.qc-history-row:hover .qc-history-actions,
+.qc-history-row:focus-within .qc-history-actions { opacity: 1; }
+.qc-history-actions button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--qr-dim);
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.qc-history-actions button:hover { background: var(--qr-panel-raised); color: var(--qr-text); }
+.qc-history-actions button:last-child:hover { color: var(--qr-danger); }
+
+.qc-rename-input {
+  width: 100%;
+  padding: 0.36rem 0.45rem;
+  border: 1px solid var(--qr-accent);
+  border-radius: var(--qr-radius-sm);
+  outline: 0;
+  background: var(--qr-panel);
+  color: var(--qr-text);
+  font: 0.875rem var(--font-sans), sans-serif;
+}
+
+/* ── Conversation column ──────────────────────────────────────────────── */
+
+.qc-main { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
+
+.qc-mainbar {
+  display: flex;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 clamp(0.8rem, 2vw, 1.4rem);
+  border-bottom: 1px solid var(--qr-line);
+}
+.qc-rail-toggle {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--qr-radius-sm);
+  background: transparent;
+  color: var(--qr-dim);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.qc-rail-toggle:hover { background: var(--qr-hover); color: var(--qr-text); }
+.qc-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--qr-dim);
+  font: 600 0.8125rem var(--font-sans), sans-serif;
+
+
+}
+
+.qc-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.3rem clamp(0.9rem, 3vw, 1.6rem) 0.6rem;
+  scrollbar-width: thin;
+}
+.qc-scroll > * { width: min(760px, 100%); margin-inline: auto; }
+
+/* ── Get started (first run only) ─────────────────────────────────────── */
+
+/* Three columns, one line each, no header — a strip the eye crosses once and
+   is done with, rather than a stacked list it has to read down. */
+.qc-getstarted {
+  position: relative;
+  margin-bottom: 1.4rem;
+  border: 1px solid var(--qr-line);
+  border-radius: var(--qr-radius);
+  background: var(--qr-panel);
+  box-shadow: var(--qr-shadow);
+  animation: qc-rise 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.qc-getstarted ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qc-getstarted li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.85rem 0.95rem;
+}
+.qc-getstarted li + li { border-left: 1px solid var(--qr-line); }
+.qc-getstarted-step {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--qr-line);
+  border-radius: var(--qr-radius-xs);
+  background: var(--qr-panel-raised);
+  color: var(--qr-muted);
+}
+.qc-getstarted li b { display: block; color: var(--qr-text); font-size: 0.9375rem; font-weight: 580; }
+.qc-getstarted li p { margin: 0.15rem 0 0; color: var(--qr-muted); font-size: 0.875rem; line-height: 1.45; }
+/* Sits over the last cell's padding so dismissing costs no layout. */
+.qc-getstarted > button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--qr-dim);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.qc-getstarted > button:hover { background: var(--qr-hover); color: var(--qr-text); }
+@media (max-width: 720px) {
+  .qc-getstarted ol { grid-template-columns: 1fr; }
+  .qc-getstarted li + li { border-left: 0; border-top: 1px solid var(--qr-line); }
+}
+
+/* ── Empty state ──────────────────────────────────────────────────────── */
+
+.qc-welcome {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 2rem;
+  text-align: center;
+}
+/* A full-height welcome centers the greeting and pushes the encoding plan
+   below the scrollport. Collapse once either the first-run strip or the
+   sandbox is present so researchers see the plan without hunting. */
+.qc-scroll:has(.qc-getstarted) .qc-welcome,
+.qc-scroll:has(.enc-sandbox) .qc-welcome {
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 1.5rem 0 2rem;
+}
+.qc-welcome h1 { margin: 0; font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 620; letter-spacing: -0.025em; line-height: 1.25; }
+.qc-welcome > p { max-width: 520px; margin: 0.65rem 0 0; color: var(--qr-muted); font-size: 1rem; line-height: 1.65; }
+
+/* Rotating ghost suggestion: types, holds, fades, advances. */
+.qc-ghost {
+  display: inline-flex;
+  max-width: min(640px, 96%);
+  min-height: 2rem;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin-top: 1.5rem;
+  padding: 0.4rem 0.65rem;
+  border: 0;
+  border-radius: var(--qr-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 420ms ease, background-color 140ms ease;
+}
+.qc-ghost.fade { opacity: 0; }
+.qc-ghost:hover { background: var(--qr-hover); }
+.qc-ghost:disabled { cursor: default; opacity: 0.4; }
+.qc-ghost-try { color: var(--qr-dim); font: 600 0.8125rem var(--font-sans), sans-serif; }
+.qc-ghost-text { color: var(--qr-muted); font-size: 0.9375rem; line-height: 1.5; text-align: left; }
+.qc-ghost:hover .qc-ghost-text { color: var(--qr-text); }
+.qc-ghost-caret {
+  display: inline-block;
+  width: 6px;
+  height: 0.9em;
+  margin-left: 2px;
+  background: var(--qr-accent);
+  vertical-align: text-bottom;
+  animation: qc-blink 0.9s steps(1) infinite;
+}
+
+/* ── Messages ─────────────────────────────────────────────────────────── */
+
+.qc-thread { display: flex; flex-direction: column; gap: 1.2rem; padding-bottom: 0.5rem; }
+.qc-msg { animation: qc-rise 240ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.qc-msg.user { display: flex; justify-content: flex-end; }
+.qc-bubble {
+  max-width: min(560px, 88%);
+  padding: 0.62rem 0.85rem;
+  border: 1px solid var(--qr-line);
+  border-radius: var(--qr-radius);
+  background: var(--qr-panel-raised);
+  color: var(--qr-text);
+  font-size: 1rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.qc-msg.assistant { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0.7rem; }
+.qc-avatar {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  place-items: center;
+  border: 1px solid var(--qr-line);
+  border-radius: var(--qr-radius-sm);
+  background: var(--qr-panel-raised);
+}
+.qc-assistant-col { display: flex; min-width: 0; flex-direction: column; gap: 0.55rem; }
+.qc-msg-error { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--qr-danger); font-size: 0.875rem; }
+
+/* warming dots — shown before the first token arrives */
+.qc-warming { display: flex; gap: 0.28rem; padding: 0.45rem 0; }
+.qc-warming i { width: 5px; height: 5px; border-radius: 50%; background: var(--qr-dim); animation: qc-dot 1.1s ease-in-out infinite; }
+.qc-warming i:nth-child(2) { animation-delay: 0.16s; }
+.qc-warming i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes qc-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+.qc-caret { display: inline-block; width: 6px; height: 0.95em; background: var(--qr-accent); animation: qc-blink 0.9s steps(1) infinite; }
+@keyframes qc-blink { 50% { opacity: 0; } }
+
+/* ── Reasoning block ──────────────────────────────────────────────────── */
+
+.qc-thinking { overflow: hidden; border: 1px solid var(--qr-line); border-radius: var(--qr-radius); background: var(--qr-panel); }
+.qc-thinking.live { border-color: var(--qr-line-strong); }
+.qc-thinking > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  background: transparent;
+  color: var(--qr-muted);
+  font: 600 0.8125rem var(--qr-mono);
+
+  cursor: pointer;
+}
+.qc-thinking > button:hover { color: var(--qr-text); }
+.qc-thinking > button span { margin-left: auto; color: var(--qr-dim); font-size: 0.8125rem; }
+.qc-orbit { position: relative; width: 13px; height: 13px; flex: none; border: 1px solid var(--qr-line-strong); border-radius: 50%; }
+.qc-orbit::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--qr-muted);
+}
+.qc-thinking.live .qc-orbit { animation: qc-spin 1.4s linear infinite; }
+.qc-thinking.live .qc-orbit::after { background: var(--qr-text); }
+@keyframes qc-spin { to { transform: rotate(360deg); } }
+.qc-thinking-body {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 0.15rem 0.8rem 0.65rem;
+  border-top: 1px solid var(--qr-line);
+  scrollbar-width: thin;
+}
+.qc-thinking-body .qc-md { color: var(--qr-muted); }
+.qc-thinking-body .qc-md p { font-size: 0.875rem; }
+
+/* ── Markdown ─────────────────────────────────────────────────────────── */
+
+.qc-md { min-width: 0; color: var(--qr-text); font-size: 1rem; line-height: 1.7; }
+.qc-md p { margin: 0.45rem 0; }
+.qc-md h4 { margin: 0.9rem 0 0.3rem; color: var(--qr-text); font-size: 1.0625rem; font-weight: 620; }
+.qc-md ul { margin: 0.4rem 0; padding-left: 1.1rem; }
+.qc-md li { margin: 0.25rem 0; }
+.qc-md a { color: var(--qr-text); text-decoration: underline; text-underline-offset: 2px; }
+.qc-md code {
+  padding: 0.08rem 0.32rem;
+  border: 1px solid var(--qr-line);
+  border-radius: 4px;
+  background: var(--qr-code-bg);
+  color: var(--qr-text);
+  font: 0.875rem var(--qr-mono);
+}
+.qc-code {
+  position: relative;
+  margin: 0.6rem 0;
+  padding: 0.8rem 0.85rem;
+  overflow-x: auto;
+  border: 1px solid var(--qr-line);
+  border-radius: var(--qr-radius);
+  background: var(--qr-code-bg);
+}
+.qc-code > span { display: block; margin-bottom: 0.45rem; color: var(--qr-dim); font: 600 0.8125rem var(--font-sans), sans-serif; }
+.qc-code code { display: block; padding: 0; border: 0; background: transparent; color: var(--qr-text); font: 0.875rem/1.75 var(--qr-mono); white-space: pre; }
+.qc-table-wrap { margin: 0.6rem 0; overflow-x: auto; border: 1px solid var(--qr-line); border-radius: var(--qr-radius); }
+.qc-md table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.qc-md th, .qc-md td { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--qr-line); text-align: left; }
+.qc-md th { color: var(--qr-dim); font: 600 0.8125rem var(--font-sans), sans-serif; white-space: nowrap; }
+.qc-md tr:last-child td { border-bottom: 0; }
+
+/* ── Job proposal card ────────────────────────────────────────────────── */
+
+.qc-proposal {
+  overflow: hidden;
+  border: 1px solid var(--qr-line-strong);
+  border-radius: var(--qr-radius);
+  background: var(--qr-panel);
+  box-shadow: var(--qr-shadow);
+  animation: qc-rise 280ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.qc-proposal.dismissed {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.85rem;
+  border-color: var(--qr-line);
+  background: transparent;
+  color: var(--qr-dim);
+  font-size: 0.875rem;
+  box-shadow: none;
+}
+.qc-proposal > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--qr-line);
+  color: var(--qr-text);
+}
+.qc-proposal > header b { font-size: 0.9375rem; font-weight: 600; }
+.qc-proposal > header span { margin-left: auto; color: var(--qr-dim); font: 600 0.8125rem var(--font-sans), sans-serif; }
+.qc-proposal-note { margin: 0.7rem 0.9rem 0; color: var(--qr-muted); font-size: 0.875rem; line-height: 1.55; }
+.qc-proposal dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem 1rem; margin: 0; padding: 0.85rem 0.9rem; }
+.qc-proposal dt { color: var(--qr-dim); font: 600 0.8125rem var(--font-sans), sans-serif; }
+.qc-proposal dd { margin: 0.25rem 0 0; color: var(--qr-text); font-size: 0.875rem; overflow-wrap: anywhere; }
+.qc-proposal .qc-field { display: block; }
+.qc-proposal .qc-field input,
+.qc-proposal .qc-field select {
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--qr-line);
+  border-radius: var(--qr-radius-sm);
+  background: var(--qr-bg);
+  color: var(--qr-text);
+  font: inherit;
+}
+.qc-proposal .qc-field input:disabled,
+.qc-proposal .qc-field select:disabled { opacity: 0.55; }
+.qc-proposal dd.capitalize { text-transform: capitalize; }
+.qc-quote-loading { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--qr-dim); font-size: 0.875rem; }
+.qc-quote-total { color: var(--qr-text); font: 650 0.9375rem var(--qr-mono); }
+.qc-danger { color: var(--qr-danger) !important; }
+.qc-proposal-error { display: flex; align-items: center; gap: 0.4rem; margin: 0 0.9rem 0.6rem; color: var(--qr-danger); font-size: 0.875rem; }
+.qc-proposal-error a { color: var(--qr-text); text-decoration: underline; }
+.qc-proposal > footer { display: flex; align-items: center; gap: 0.55rem; padding: 0.7rem 0.9rem; border-top: 1px solid var(--qr-line); }
+.qc-run {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--qr-accent);
+  border-radius: var(--qr-radius-sm);
+  background: var(--qr-accent);
+  color: var(--qr-accent-fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease;
+}
+.qc-run:hover:not(:disabled) { background: var(--qr-accent-hover); border-color: var(--qr-accent-hover); }
+.qc-run:disabled { cursor: not-allowed; opacity: 0.42; }
+.qc-dismiss {
+  min-height: 34px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--qr-line-strong);
+  border-radius: var(--qr-radius-sm);
+  background: var(--qr-panel);
+  color: var(--qr-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+.qc-dismiss:hover { background: var(--qr-hover); color: var(--qr-text); }
+.qc-proposal > footer small { margin-left: auto; color: var(--qr-dim); font-size: 0.8125rem; text-align: right; }
+
+/* ── Live run progress ────────────────────────────────────────────────────
+   The only place the assistant earns colour: amber while a job is executing,
+   green when it settles, red when it fails. */
+
+.qc-proposal .enc-strip { margin: 0.15rem 0.9rem 0.55rem; }
+.qc-encoding { margin: 0 0 0.35rem; }
+.qc-encoding .enc-overview,
+.qc-encoding .enc-preview { margin: 0 0.9rem 0.55rem; }
+.qc-encoding-pending { margin: 0.45rem 0.9rem 0.15rem; color: var(--qr-dim); font-size: 0.8125rem; }
+.qc-encoding-detail { margin: 0 0.9rem 0.7rem; border: 1px solid var(--qr-line); border-radius: var(--qr-radius-sm); background: var(--qr-panel); }
+.qc-encoding-detail .enc-preview { margin: 0; border: 0; }
+.qc-encoding-detail summary {
+  cursor: pointer;
+  padding: 0.45rem 0.7rem;
+  color: var(--qr-muted);
+  font: 600 0.8125rem var(--font-sans), sans-serif;
+
+
+}
+.qc-encoding-detail summary:focus-visible { outline: 1px solid var(--qr-text); outline-offset: 2px; }
+.qc-encoding-detail[open] summary { border-bottom: 1px solid var(--qr-line); color: var(--qr-text); }
+.qc-encoding-detail .enc-deep { padding: 0.75rem 0.8rem 0.9rem; }
+.qc-encoding-detail .enc-strip { margin: 0 0 0.75rem; }
+.qc-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.7rem 0.9rem; border-top: 1px solid var(--qr-line); }
+.qc-progress .enc-preview { flex: 1 1 100%; margin: 0.15rem 0 0.35rem; }
+.qc-progress .enc-strip { margin: 0; flex: 1 1 100%; }
+.qc-progress-bar { position: relative; height: 3px; min-width: 0; flex: 1; overflow: hidden; border-radius: 2px; background: var(--qr-line); }
+.qc-progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: 2px;
+  background: var(--qr-warning);
+  animation: qc-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes qc-indeterminate { 0% { left: -40%; } 100% { left: 100%; } }
+.qc-elapsed {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  font: 620 0.8125rem var(--qr-mono);
+  font-variant-numeric: tabular-nums;
+}
+.qc-progress-stage { flex: none; color: var(--qr-dim); font: 0.8125rem var(--qr-mono); }
+.qc-elapsed.running { color: var(--qr-warning); }
+.qc-elapsed.done { color: var(--qr-success); }
+.qc-elapsed.failed { color: var(--qr-danger); }
+
+.qc-run-result { padding: 0.75rem 0.9rem; border-top: 1px solid var(--qr-line); }
+.qc-run-result > p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; color: var(--qr-text); font-size: 0.875rem; }
+.qc-run-result > p > svg { color: var(--qr-success); }
+.qc-run-empty { margin: 0.65rem 0 0; color: var(--qr-dim); font-size: 0.8125rem; }
+.qc-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.85rem;
+  margin-top: 0.7rem;
+}
+.qc-run-downloads { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.qc-run-downloads a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 28px;
+  padding: 0 0.55rem;
+  border: 1px solid var(--qr-line-strong);
+  border-radius: var(--qr-radius-sm);
+  background: var(--qr-panel);
+  color: var(--qr-text);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+.qc-run-downloads a:hover { background: var(--qr-hover); }
+.qc-run-actions > a {
+  color: var(--qr-text);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.qc-counts { display: grid; gap: 0.3rem; margin-top: 0.7rem; }
+.qc-counts > div { display: grid; grid-template-columns: minmax(4.5rem, 28%) 1fr 3.2rem; align-items: center; gap: 0.5rem; }
+.qc-counts code { overflow: hidden; padding: 0; border: 0; background: transparent; color: var(--qr-muted); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.qc-counts i { display: block; height: 7px; border-radius: 3px; background: var(--qr-accent); transform-origin: left; animation: qc-grow 480ms ease; }
+.qc-counts b { color: var(--qr-text); font: 600 0.8125rem var(--qr-mono); font-variant-numeric: tabular-nums; text-align: right; }
+@keyframes qc-grow { from { transform: scaleX(0); } }
+
+/* ── Composer ─────────────────────────────────────────────────────────── */
+
+.qc-composer {
+  position: relative;
+  display: flex;
+  width: min(760px, 100%);
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin: 0.5rem auto 0;
+  padding: 0.7rem 0.65rem 0.7rem 1rem;
+  border: 1px solid var(--qr-line-strong);
+  border-radius: var(--qr-radius);
+  background: var(--qr-panel);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.qc-composer:focus-within { border-color: var(--qr-accent); box-shadow: 0 0 0 3px var(--qr-accent-dim); }
+/* The chip and the textarea share one wrapping row so the placeholder reads as
+   the continuation of the chip's sentence. `flex-wrap` rather than a fixed
+   two-column layout: on a narrow composer the hint drops to its own line
+   instead of being squeezed into four characters. */
+.qc-composer-field {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.3rem 0.45rem;
+}
+/* The 46px floor below is two lines of value text and nothing to spare. Beside
+   a chip the field is narrower, so on a phone the hint wraps to a second line
+   and the descenders of that line are what the floor clips. Only the chip case
+   needs the extra room. */
+.qc-composer-field:has(.qc-chip) textarea { min-height: 52px; }
+.qc-composer textarea {
+  min-width: 0;
+  min-height: 46px;
+  max-height: 200px;
+  /* A basis in ch, not 0: with a chip present the textarea keeps enough room
+     for the hint to be worth reading, and wraps below the chip when it cannot. */
+  flex: 1 1 22ch;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--qr-text);
+  font: 1rem/1.6 var(--font-sans), sans-serif;
+}
+.qc-composer textarea::placeholder { color: var(--qr-dim); }
+/* The console's blanket focus ring for text fields (console.css) has to be
+   cancelled here. It was invisible for as long as the textarea filled the
+   composer edge to edge — the ring sat exactly under the composer's own
+   `:focus-within` ring — but beside a chip the textarea is narrower than its
+   shell, and the ring draws a second box inside the first. The composer already
+   shows focus for the pair of them. */
+.console-shell .qc-composer textarea:focus { box-shadow: none; }
+
+/* ── The routing chip ─────────────────────────────────────────────────────
+   One provider, held in the composer as a single solid object: it is a sibling
+   of the textarea, not text inside it, so there is no caret position within it
+   and no half of it to select. Backspace against its right edge takes all of
+   it — see the handler in QuantumChat. Blue because it has to read as a thing
+   set into the line rather than as more of the sentence. */
+.qc-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.14rem 0.24rem 0.14rem 0.5rem;
+  border: 1px solid var(--qr-blue-line);
+  border-radius: var(--qr-radius-xs);
+  background: var(--qr-blue-dim);
+  color: var(--qr-blue);
+  font: 520 0.9375rem/1.5 var(--font-sans), sans-serif;
+  letter-spacing: -0.006em;
+  white-space: nowrap;
+  user-select: none;
+  animation: qc-chip-in 180ms var(--qr-ease);
+}
+.qc-chip-text { overflow: hidden; text-overflow: ellipsis; }
+.qc-chip-clear {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity var(--qr-fast) ease, background-color var(--qr-fast) ease;
+}
+.qc-chip-clear:hover { background: var(--qr-blue-soft); opacity: 1; }
+.qc-chip-clear:focus-visible { outline: 2px solid var(--qr-blue); outline-offset: 1px; opacity: 1; }
+@keyframes qc-chip-in {
+  from { opacity: 0; transform: translateY(-3px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.qc-send {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--qr-accent);
+  border-radius: var(--qr-radius-sm);
+  background: var(--qr-accent);
+  color: var(--qr-accent-fg);
+  cursor: pointer;
+  transition: background-color 130ms ease, opacity 130ms ease;
+}
+.qc-send:hover:not(:disabled) { background: var(--qr-accent-hover); border-color: var(--qr-accent-hover); }
+.qc-send:disabled { cursor: not-allowed; opacity: 0.3; }
+.qc-send.stop { border-color: var(--qr-line-strong); background: var(--qr-panel-raised); color: var(--qr-text); }
+
+.qc-footnote {
+  width: min(760px, 100%);
+  margin: 0.5rem auto 0.7rem;
+  padding: 0 clamp(0.9rem, 3vw, 1.6rem);
+  color: var(--qr-dim);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* ── Shared ───────────────────────────────────────────────────────────── */
+
+.qc-page .spin { animation: qc-spin 0.9s linear infinite; }
+@keyframes qc-rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 900px) {
+  .qc-page { height: calc(100vh - var(--qr-topbar-h)); }
+  .qc-body { position: relative; }
+  /* The rail becomes an overlay so the conversation keeps the full width. It
+     starts collapsed here (QuantumChat closes it on a narrow viewport), and a
+     scrim gives it a way back out — the toggle button sits underneath it. */
+  .qc-history { position: absolute; z-index: 31; inset: 0 auto 0 0; box-shadow: var(--qr-shadow-lg); }
+  .qc-shell.rail-collapsed .qc-history { box-shadow: none; }
+  .qc-rail-scrim { position: absolute; z-index: 30; inset: 0; display: block; background: rgba(0, 0, 0, 0.42); }
+  .qc-shell.rail-collapsed .qc-rail-scrim { display: none; }
+  .qc-proposal dl { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 480px) {
+  .qc-proposal dl { grid-template-columns: 1fr; }
+  .qc-welcome { padding-inline: 0.15rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qc-msg,
+  .qc-proposal,
+  .qc-getstarted,
+  .qc-counts i { animation: none; }
+  .qc-thinking.live .qc-orbit,
+  .qc-caret,
+  .qc-warming i,
+  .qc-ghost-caret,
+  .qc-progress-bar::after { animation: none; }
+  .qc-progress-bar::after { left: 0; width: 100%; }
+  .qc-chip { animation: none; }
+  .qc-ghost,
+  .qc-history { transition: none; }
+}

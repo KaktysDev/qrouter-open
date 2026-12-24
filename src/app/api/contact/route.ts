@@ -1,0 +1,118 @@
+import { NextResponse } from "next/server";
+import { isContactEmailConfigured, sendContactEmail } from "@/lib/contact/email";
+import { logRedactedError } from "@/lib/security/log";
+import { guardPublicForm } from "@/lib/security/public-form";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+export const dynamic = "force-dynamic";
+
+const MAX_MESSAGE = 2000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Points visitors at a public address, when the deployment publishes one. */
+function otherWay() {
+  const address = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
+  return address ? ` Please email ${address} directly.` : " Please try again later.";
+}
+
+/** Public: submit the contact / "Request access" form. */
+export async function POST(req: Request) {
+  let body: { name?: string; email?: string; phone?: string; message?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+    [body.name, body.email, body.phone, body.message].some(value => typeof value !== "string")) {
+    return NextResponse.json({ error: "All fields must be text." }, { status: 400 });
+  }
+  const name = (body.name ?? "").trim();
+  const email = (body.email ?? "").trim();
+  const phone = (body.phone ?? "").trim();
+  const message = (body.message ?? "").trim();
+
+  // All fields required.
+  if (!name || !email || !phone || !message) {
+    return NextResponse.json({ error: "All fields are required." }, { status: 400 });
+  }
+  if (!EMAIL_RE.test(email) || email.length > 200) {
+    return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  }
+  if (name.length > 120) {
+    return NextResponse.json({ error: "Name is too long." }, { status: 400 });
+  }
+  if (phone.length < 5 || phone.length > 40) {
+    return NextResponse.json({ error: "Enter a valid phone number." }, { status: 400 });
+  }
+  if (message.length > MAX_MESSAGE) {
+    return NextResponse.json(
+      { error: `Message must be ${MAX_MESSAGE} characters or fewer.` },
+      { status: 400 },
+    );
+  }
+
+  // Validation is cheap and runs first so a malformed body cannot burn an
+  // honest caller's budget; the limiter still gates the service-role write.
+  const limited = await guardPublicForm(req, "contact");
+  if (limited) return limited;
+
+  if (!isContactEmailConfigured()) {
+    return NextResponse.json({ error: `The contact form is temporarily unavailable.${otherWay()}` }, { status: 503 });
+  }
+
+  // Preserve the private dashboard inbox when the database is configured.
+  // Email-only deployments do not require a Supabase account.
+  if (isSupabaseConfigured()) {
+    let admin;
+    try { admin = createAdminClient(); }
+    catch { return NextResponse.json({ error: "Server not configured" }, { status: 503 }); }
+    const { error } = await admin.from("contact_submissions").insert({ name, email, phone, message });
+    if (error) {
+      logRedactedError("contact submission failed", error);
+      return NextResponse.json({ error: "We could not save your message. Please try again." }, { status: 500 });
+    }
+  }
+  try {
+    await sendContactEmail({ name, email, phone, message });
+  } catch {
+    // A timeout can happen after provider acceptance; do not claim inbox delivery.
+    logRedactedError("contact email failed", new Error("Email delivery was not confirmed"));
+    return NextResponse.json({ error: `Email delivery could not be confirmed.${otherWay()}` }, { status: 502 });
+  }
+  return NextResponse.json({ ok: true });
+}
+
+/** Viewer-only: mark a submission read / unread. RLS enforces who may update. */
+export async function PATCH(req: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
+  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  let body: { id?: number; read?: boolean };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  if (typeof body.id !== "number" || typeof body.read !== "boolean") {
+    return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  }
+
+  const { error } = await supabase
+    .from("contact_submissions")
+    .update({ read: body.read })
+    .eq("id", body.id);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true });
+}

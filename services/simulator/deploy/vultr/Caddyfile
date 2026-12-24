@@ -1,0 +1,21 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$WORKER_DOMAIN} {
+	encode zstd gzip
+	# The largest legitimate body is a 2 MB compiled program wrapped in JSON.
+	request_body {
+		max_size 4MB
+	}
+	reverse_proxy worker:8080
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}
