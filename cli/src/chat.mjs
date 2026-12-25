@@ -386,7 +386,7 @@ export async function startChat({ baseUrl, flagKey, version, outDir, includeSumm
                 backend.display_name ?? backend.id,
                 `${style.gray(backend.id)}  ${backend.kind}  ${backend.qubits ?? "?"}q  ${
                   backend.price_per_shot ? money(backend.price_per_shot, 6) : style.gray("—")
-                }/shot  ${style.gray(`queue ~${duration((backend.queue_seconds ?? 0) * 1000)}`)}`,
+                }/shot`,
               ]),
             );
           }

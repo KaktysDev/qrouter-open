@@ -1,5 +1,6 @@
 import ProviderCatalog from "@/components/ProviderCatalog";
 import ProviderKeys from "@/components/ProviderKeys";
+import { liveFigures } from "@/lib/qci/machines";
 import { resolvePrincipal } from "@/lib/qrouter/auth";
 import { backendsForRequest } from "@/lib/qrouter/providerAccess";
 import { loadPublicRoutingContext } from "@/lib/qrouter/routingContext";
@@ -18,8 +19,9 @@ async function workspaceBackends() {
 
 export default async function ProvidersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const [backends, query] = await Promise.all([workspaceBackends(), searchParams]);
+  const figures = await liveFigures(backends);
   return (
-    <ProviderCatalog backends={backends} asOf={Date.now()} initialQuery={query.q ?? ""}>
+    <ProviderCatalog backends={backends} figures={figures} asOf={Date.now()} initialQuery={query.q ?? ""}>
       <ProviderKeys realMachines={compilerConfigured()} />
     </ProviderCatalog>
   );

@@ -48,7 +48,7 @@ const endpoints = [
   ["GET", "/api/v1/repositories/inspect", "Discover OpenQASM entrypoints in a connected GitHub repository."],
   ["POST", "/api/v1/projects", "Import a repository, production branch, entrypoint, and routing defaults."],
   ["POST", "/api/v1/repository-jobs", "Deploy a commit-pinned circuit from a connected repository."],
-  ["GET", "/api/v1/backends", "List compute targets and current routing inputs."],
+  ["GET", "/api/v1/backends", "List compute targets."],
   ["GET", "/api/v1/provider-keys", "List the provider keys saved to your workspace. Key values are never returned."],
   ["PUT", "/api/v1/provider-keys/{provider}", "Verify and save an ionq or ibm key. Needs the providers:write scope."],
   ["POST", "/api/v1/provider-keys/{provider}/test", "Check a saved key with the provider again."],

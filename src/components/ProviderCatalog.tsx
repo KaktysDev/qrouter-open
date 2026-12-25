@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, ArrowUpDown, CheckSquare, Gauge, Search, SlidersHorizontal, Table2 } from "lucide-react";
 import type { Backend } from "@/lib/qrouter/types";
 import { describeProviderPricing, pricingDate } from "@/components/providers/pricing-display";
+import { accuracyText, queueRank, queueText, type MachineFigures } from "@/lib/qci/figures";
 
 type CatalogView = "list" | "table";
 type CatalogKind = "all" | "qpu" | "simulator" | "connected";
@@ -15,7 +16,7 @@ const PROVIDER_NAMES: Record<string, string> = {
 };
 const providerName = (id: string) => PROVIDER_NAMES[id] ?? id;
 
-export default function ProviderCatalog({ backends, asOf, initialQuery = "", children }: { backends: Backend[]; asOf: number; initialQuery?: string; children?: React.ReactNode }) {
+export default function ProviderCatalog({ backends, figures, asOf, initialQuery = "", children }: { backends: Backend[]; figures: Record<string, MachineFigures>; asOf: number; initialQuery?: string; children?: React.ReactNode }) {
   const [query, setQuery] = useState(initialQuery);
   const [kind, setKind] = useState<CatalogKind>("all");
   const [view, setView] = useState<CatalogView>("list");
@@ -37,11 +38,12 @@ export default function ProviderCatalog({ backends, asOf, initialQuery = "", chi
       && (!applyPriceLimit || (estimate != null && estimate <= maxRunPrice))
       && (!providers.length || providers.includes(backend.provider));
   }).sort((a, b) => {
-    if (sort === "queue") return a.queueSeconds - b.queueSeconds;
-    if (sort === "fidelity") return b.fidelity - a.fidelity;
+    // Machines with no reported figure go last. Infinity minus Infinity is NaN, hence `|| 0`.
+    if (sort === "queue") return queueRank(figures[a.id]) - queueRank(figures[b.id]) || 0;
+    if (sort === "fidelity") return (figures[b.id]?.accuracy ?? 0) - (figures[a.id]?.accuracy ?? 0);
     if (sort === "capacity") return b.qubits - a.qubits;
     return (pricing.get(a.id)?.estimate ?? Infinity) - (pricing.get(b.id)?.estimate ?? Infinity) || a.displayName.localeCompare(b.displayName);
-  }), [backends, kind, maxRunPrice, applyPriceLimit, minQubits, pricing, providers, query, sort]);
+  }), [backends, figures, kind, maxRunPrice, applyPriceLimit, minQubits, pricing, providers, query, sort]);
   const selected = compare.map((id) => backends.find((backend) => backend.id === id)).filter(Boolean) as Backend[];
   const toggleProvider = (provider: string) => setProviders((current) => current.includes(provider) ? current.filter((item) => item !== provider) : [...current, provider]);
   const toggleCompare = (id: string) => setCompare((current) => current.includes(id) ? current.filter((item) => item !== id) : current.length < 4 ? [...current, id] : current);
@@ -58,7 +60,7 @@ export default function ProviderCatalog({ backends, asOf, initialQuery = "", chi
       {children}
       <div className="provider-catalog-toolbar">
         <label><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search machines" aria-label="Search providers" /></label>
-        <div className="catalog-sort"><ArrowUpDown size={13} /><select aria-label="Sort targets" value={sort} onChange={(event) => setSort(event.target.value)}><option value="price">Lowest price</option><option value="queue">Shortest queue</option><option value="fidelity">Highest fidelity</option><option value="capacity">Most qubits</option></select></div>
+        <div className="catalog-sort"><ArrowUpDown size={13} /><select aria-label="Sort targets" value={sort} onChange={(event) => setSort(event.target.value)}><option value="price">Lowest price</option><option value="queue">Shortest queue</option><option value="fidelity">Highest accuracy</option><option value="capacity">Most qubits</option></select></div>
         <button className={compare.length ? "active" : ""} onClick={() => document.getElementById("provider-compare")?.scrollIntoView({ behavior: "smooth" })}><CheckSquare size={13} /> Compare {compare.length || ""}</button>
         <div className="catalog-view-switch"><button className={view === "list" ? "active" : ""} onClick={() => setView("list")}>List</button><button className={view === "table" ? "active" : ""} onClick={() => setView("table")}><Table2 size={13} /> Table</button></div>
       </div>
@@ -70,9 +72,9 @@ export default function ProviderCatalog({ backends, asOf, initialQuery = "", chi
           <p className="provider-description">{backend.description}.{!backend.available && backend.lockReason ? ` Locked: ${backend.lockReason}.` : ""}</p>
           <div className="provider-listing-meta"><span><b>{backend.qubits}</b> qubits</span><span><b>{backend.credentialSource === "own" ? "Billed by the provider" : rate.label}</b></span><Link href={`/dashboard/providers/${backend.id}`}>Details <ArrowRight size={12} /></Link></div>
         </article>;
-      })}</div> : <div className="provider-table"><div className="provider-table-head"><span>Target</span><span>Type</span><span>Qubits</span><span>Queue</span><span>Fidelity</span><span>Price</span><span>Status</span></div>{visible.map((backend) => <Link href={`/dashboard/providers/${backend.id}`} key={backend.id}><span><b>{backend.displayName}</b><small>{backend.provider}</small></span><span>{backend.kind}</span><span>{backend.qubits}</span><span>{backend.queueSeconds}s</span><span>{(backend.fidelity * 100).toFixed(2)}%</span><span>{pricing.get(backend.id)!.label}</span><span className={backend.available ? "catalog-live" : "catalog-standby"}><i />{backend.credentialSource === "own" ? "Your key" : backend.available ? "Ready" : "Locked"}</span></Link>)}</div>}
+      })}</div> : <div className="provider-table"><div className="provider-table-head"><span>Target</span><span>Type</span><span>Qubits</span><span>Queue</span><span>Accuracy</span><span>Price</span><span>Status</span></div>{visible.map((backend) => <Link href={`/dashboard/providers/${backend.id}`} key={backend.id}><span><b>{backend.displayName}</b><small>{backend.provider}</small></span><span>{backend.kind}</span><span>{backend.qubits}</span><span>{queueText(figures[backend.id])}</span><span>{accuracyText(figures[backend.id])}</span><span>{pricing.get(backend.id)!.label}</span><span className={backend.available ? "catalog-live" : "catalog-standby"}><i />{backend.credentialSource === "own" ? "Your key" : backend.available ? "Ready" : "Locked"}</span></Link>)}</div>}
       {!visible.length && <div className="provider-no-results"><Search size={22} /><b>No matching machines</b></div>}
-      {selected.length > 0 && <section className="provider-compare" id="provider-compare"><header><div><Gauge size={15} /><span><b>Compare targets</b><small>Up to four machines</small></span></div><button onClick={() => setCompare([])}>Clear</button></header><div className="provider-compare-grid" style={{ gridTemplateColumns: `130px repeat(${selected.length}, minmax(0, 1fr))` }}><span>Metric</span>{selected.map((backend) => <b key={`name-${backend.id}`}>{backend.displayName}</b>)}<span>Type</span>{selected.map((backend) => <code key={`type-${backend.id}`}>{backend.kind}</code>)}<span>Capacity</span>{selected.map((backend) => <code key={`capacity-${backend.id}`}>{backend.qubits} qubits</code>)}<span>Queue</span>{selected.map((backend) => <code key={`queue-${backend.id}`}>{backend.queueSeconds}s</code>)}<span>Fidelity</span>{selected.map((backend) => <code key={`fidelity-${backend.id}`}>{(backend.fidelity * 100).toFixed(2)}%</code>)}<span>Price</span>{selected.map((backend) => <code key={`price-${backend.id}`}>{pricing.get(backend.id)!.label}</code>)}<span>Rate expiry</span>{selected.map((backend) => <code key={`expiry-${backend.id}`}>{pricingDate(pricing.get(backend.id)!.validUntil)}</code>)}</div></section>}
+      {selected.length > 0 && <section className="provider-compare" id="provider-compare"><header><div><Gauge size={15} /><span><b>Compare targets</b><small>Up to four machines</small></span></div><button onClick={() => setCompare([])}>Clear</button></header><div className="provider-compare-grid" style={{ gridTemplateColumns: `130px repeat(${selected.length}, minmax(0, 1fr))` }}><span>Metric</span>{selected.map((backend) => <b key={`name-${backend.id}`}>{backend.displayName}</b>)}<span>Type</span>{selected.map((backend) => <code key={`type-${backend.id}`}>{backend.kind}</code>)}<span>Capacity</span>{selected.map((backend) => <code key={`capacity-${backend.id}`}>{backend.qubits} qubits</code>)}<span>Queue</span>{selected.map((backend) => <code key={`queue-${backend.id}`}>{queueText(figures[backend.id])}</code>)}<span>Accuracy</span>{selected.map((backend) => <code key={`accuracy-${backend.id}`}>{accuracyText(figures[backend.id])}</code>)}<span>Price</span>{selected.map((backend) => <code key={`price-${backend.id}`}>{pricing.get(backend.id)!.label}</code>)}<span>Rate expiry</span>{selected.map((backend) => <code key={`expiry-${backend.id}`}>{pricingDate(pricing.get(backend.id)!.validUntil)}</code>)}</div></section>}
     </main>
   </div>;
 }

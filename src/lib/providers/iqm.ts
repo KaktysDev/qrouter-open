@@ -34,6 +34,7 @@
 
 import type { RawQpuMetrics } from "@/lib/qci/types";
 import type { ProviderAdapter, ProviderTestResult } from "./types";
+import { ACCURACY_DAYS, daysAgo, median } from "./calibration";
 
 const IQM_API = (process.env.IQM_API_BASE || "https://resonance.iqm.tech").replace(/\/+$/, "") + "/api/v1";
 // No price via the Resonance API → published Braket-IQM per-shot list rate.
@@ -141,19 +142,28 @@ async function qubitCount(token: string, key: string): Promise<number> {
 }
 
 /**
- * Best-effort median two-qubit gate fidelity from the default calibration set.
- * The exact metric key isn't stable across calibration sets, so we scan the
- * observations for a two-qubit gate fidelity; caller defaults if none is found.
+ * The median CZ gate fidelity across qubit pairs in the default calibration set.
+ * IQM names interleaved benchmarking of the gate `metrics.irb.cz.…`; the
+ * `rb.clifford` figures beside it measure something else. The exact key is not
+ * stable across calibration sets, so any other two-qubit gate fidelity is the
+ * fallback. Never the best pair: that does not compare with other makers' medians.
+ * A figure with no date, an old date or marked invalid is not a current reading.
  */
-function extractTwoQFidelity(node: unknown): number | null {
-  let best: number | null = null;
-  const visit = (v: unknown) => {
+export function extractTwoQFidelity(node: unknown, since = daysAgo(ACCURACY_DAYS)): number | null {
+  type Reading = { f: number; fresh: boolean };
+  const gate: Reading[] = [];
+  const other: Reading[] = [];
+  // An observation without its own date takes the date of the set around it.
+  const visit = (v: unknown, inherited: string) => {
     if (!v || typeof v !== "object") return;
     if (Array.isArray(v)) {
-      v.forEach(visit);
+      v.forEach((item) => visit(item, inherited));
       return;
     }
     const o = v as Record<string, unknown>;
+    if (o.invalid === true) return;
+    const own = o.created_timestamp ?? o.modified_timestamp ?? o.end_timestamp;
+    const dated = typeof own === "string" ? own : inherited;
     const name = String(
       o.observation_name ?? o.name ?? o.metric ?? o.dut_field ?? o.key ?? "",
     ).toLowerCase();
@@ -161,15 +171,19 @@ function extractTwoQFidelity(node: unknown): number | null {
     if (
       typeof value === "number" &&
       name.includes("fidelity") &&
-      /(two|2q|2-q|cz|move|gate2)/.test(name)
+      /(two|2q|2-q|cz|move|gate2)/.test(name) &&
+      !name.includes("clifford")
     ) {
       const f = value > 1 ? value / 100 : value; // accept 0-1 or percentage
-      if (f > 0 && f <= 1) best = best === null ? f : Math.max(best, f);
+      if (f > 0 && f < 1) (/\birb\.cz\./.test(name) ? gate : other).push({ f, fresh: dated.slice(0, 10) >= since });
     }
-    Object.values(o).forEach(visit);
+    Object.values(o).forEach((item) => visit(item, dated));
   };
-  visit(node);
-  return best;
+  visit(node, "");
+  // A few recently measured pairs do not stand for a machine whose rest are old.
+  const all = gate.length ? gate : other;
+  const fresh = all.filter((r) => r.fresh);
+  return fresh.length * 2 >= all.length ? median(fresh.map((r) => r.f)) : null;
 }
 
 async function twoQubitFidelity(token: string, key: string): Promise<number | null> {
@@ -207,6 +221,7 @@ async function deviceToMetrics(
     qv: Math.pow(2, Math.min(capacity, 20)),
     clops: IQM_DEFAULT_CLOPS,
     fid2q: fid ?? IQM_DEFAULT_FID2Q,
+    fid2qBasis: fid == null ? undefined : "median",
     capacity,
     // Both sub-calls fail open, so record which of the two actually answered.
     // Resonance's static-architecture artifact has been observed returning the

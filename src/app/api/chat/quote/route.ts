@@ -67,7 +67,6 @@ export async function POST(request: Request) {
           displayName: decision.selected.displayName,
           provider: decision.selected.provider,
           kind: decision.selected.kind,
-          queueSeconds: decision.selected.queueSeconds,
         },
         explanation: decision.explanation,
         encoding: decision.encoding ? publicEncoding(decision.encoding) : decision.encoding,

@@ -15,6 +15,8 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { queueText } from "@/lib/qci/figures";
+import { liveFigures } from "@/lib/qci/machines";
 import { isAssistantConfigured, streamAssistant } from "@/lib/ai/assistant";
 import { type GeminiTurn } from "@/lib/ai/gemini";
 import { describeAssistantFailure } from "@/lib/ai/inference";
@@ -205,6 +207,7 @@ async function loadCatalog(principal: Principal) {
   const { backends } = principal.demo
     ? await loadRoutingContext(true)
     : await loadPublicRoutingContext();
+  const figures = await liveFigures(backends);
   return {
     qci: null,
     pricingMethod: "native-v2",
@@ -216,9 +219,9 @@ async function loadCatalog(principal: Principal) {
       qubits: backend.qubits,
       connectivity: backend.connectivity,
       nativeGates: backend.nativeGates,
-      queueSeconds: backend.queueSeconds,
-      fidelity: backend.fidelity,
-      reliability: backend.reliability,
+      // What the maker reports now; "—" and null mean it reports nothing.
+      queue: queueText(figures[backend.id]),
+      twoQubitAccuracy: figures[backend.id]?.accuracy ?? null,
       nativePricing: backend.nativePricing ?? { kind: "unknown", reason: "Native pricing is not configured." },
       pricingReady: !providerPrice(backend, 1).error,
       region: backend.region,

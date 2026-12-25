@@ -420,7 +420,7 @@ async function commandBackends(flags) {
             : backend.native_pricing?.kind === "per-shot"
             ? `${money(backend.native_pricing.usdPerTask, 6)}/task + ${money(backend.native_pricing.usdPerShot, 6)}/shot`
             : style.gray("native rate unavailable")
-        }  ${style.gray(`queue ~${duration((backend.queue_seconds ?? 0) * 1000)}`)}`,
+        }`,
       ]),
       { indent: "  " },
     );

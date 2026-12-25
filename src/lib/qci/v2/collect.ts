@@ -349,6 +349,8 @@ export async function collectDeviceObservations(
       twoQubitError: obs(error, {
         tier: errorMeasured ? "primary" : "assumed",
         source: `provider.${feed}.calibration`,
+        // Two feeds can report one machine, and their medians need not agree.
+        basis: errorMeasured && metric.fid2qBasis ? `${metric.fid2qBasis}:${feed}` : undefined,
         citation: errorMeasured
           ? `${metric.provider} published calibration for ${entry.device}`
           : `${metric.provider} exposes no calibration for ${entry.device}; provider-typical default used`,

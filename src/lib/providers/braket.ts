@@ -26,6 +26,7 @@ import {
 } from "@aws-sdk/client-braket";
 import type { RawQpuMetrics } from "@/lib/qci/types";
 import type { ProviderAdapter, ProviderTestResult } from "./types";
+import { ACCURACY_DAYS, braketAccuracy, daysAgo, type BraketCalibration } from "./calibration";
 
 interface BraketCreds {
   accessKeyId: string;
@@ -102,6 +103,7 @@ export function mapDeviceToMetrics(
   const info = infoFor(providerName);
   const measuredQubits = extractQubitCount(caps);
   const qubitCount = measuredQubits || 8;
+  const accuracy = braketAccuracy(caps as BraketCalibration, daysAgo(ACCURACY_DAYS));
   return {
     provider: providerName,
     qpu: summary.deviceName ?? "QPU",
@@ -111,14 +113,14 @@ export function mapDeviceToMetrics(
     // count (log2(qv) == qubitCount) and use a provider-typical CLOPS.
     qv: Math.pow(2, Math.min(qubitCount, 20)),
     clops: info.clops,
-    fid2q: info.fid2q,
+    fid2q: accuracy ?? info.fid2q,
+    fid2qBasis: accuracy === null ? undefined : "median",
     capacity: qubitCount,
-    // The qubit count is real — Braket publishes it in deviceCapabilities. The
-    // fidelity is NOT: Braket exposes no calibration data, so `info.fid2q` is a
-    // provider-typical constant. Saying so is what lets the index prefer a direct
-    // vendor feed's measured calibration for the same machine (see collect.ts).
+    // Both come from deviceCapabilities when the device publishes them. A device
+    // with no current two-qubit calibration (analog machines have none) gets a
+    // provider-typical constant, flagged so it is never shown as a measurement.
     estimated: {
-      fid2q: true,
+      fid2q: accuracy === null,
       clops: true,
       capacity: measuredQubits === 0,
       qv: measuredQubits === 0,

@@ -98,6 +98,10 @@ export interface LedgerEntry {
    */
   qubitTier?: SourceTier;
   errorTier?: SourceTier;
+  /** The statistic `errorHistory` holds, where it has changed (see `Observation.basis`). */
+  errorBasis?: string;
+  /** Histories of the other statistics this device has been measured by. */
+  errorStash?: Record<string, number[]>;
   /** Feeds that reported this device, when more than one did. */
   sources?: string[];
 
@@ -188,24 +192,33 @@ function validError(v: number | undefined, cfg: LedgerConfig): boolean {
  * An `assumed` reading is the constant an adapter substitutes when a lookup
  * fails. It may describe a device that has never been measured, but it never
  * joins a history of measurements: a failed lookup says nothing about the
- * hardware. When the first measurement replaces a stand-in, `rebased` is set,
- * because that difference is in what we know and not in what the machine does.
+ * hardware. `rebased` is set when the first measurement replaces a stand-in, or
+ * when the statistic being measured changes, because that difference is in what
+ * we know and not in what the machine does.
  */
 function record(
   history: number[],
   tier: SourceTier | undefined,
-  reading: { value: number; tier: SourceTier } | null,
+  reading: { value: number; tier: SourceTier; basis?: string } | null,
   window: number,
-): { history: number[]; tier: SourceTier | undefined; rebased: boolean } {
-  if (!reading) return { history, tier, rebased: false };
+  basis?: string,
+  stash: Record<string, number[]> = {},
+): { history: number[]; tier: SourceTier | undefined; basis: string | undefined; stash: Record<string, number[]>; rebased: boolean } {
+  if (!reading) return { history, tier, basis, stash, rebased: false };
   const measured = history.length > 0 && tier !== undefined && tier !== "assumed";
   if (reading.tier === "assumed") {
     return measured
-      ? { history, tier, rebased: false }
-      : { history: push(history, reading.value, window), tier: "assumed", rebased: false };
+      ? { history, tier, basis, stash, rebased: false }
+      : { history: push(history, reading.value, window), tier: "assumed", basis: undefined, stash, rebased: false };
   }
-  if (history.length > 0 && !measured) return { history: [reading.value], tier: reading.tier, rebased: true };
-  return { history: push(history, reading.value, window), tier: reading.tier, rebased: false };
+  if (history.length > 0 && (!measured || reading.basis !== basis)) {
+    // Each statistic keeps its own readings, so one that returns after a gap is
+    // smoothed against what it said before and not taken on a single reading.
+    const kept = measured ? { ...stash, [basis ?? ""]: history } : stash;
+    const { [reading.basis ?? ""]: earlier = [], ...others } = kept;
+    return { history: push(earlier, reading.value, window), tier: reading.tier, basis: reading.basis, stash: others, rebased: true };
+  }
+  return { history: push(history, reading.value, window), tier: reading.tier, basis: reading.basis, stash, rebased: false };
 }
 
 function validPrice(v: number | undefined): boolean {
@@ -296,6 +309,8 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
       prev?.errorTier ?? inherited,
       validError(obs.twoQubitError.value, cfg) ? obs.twoQubitError : null,
       cfg.smoothingWindow,
+      prev?.errorBasis,
+      prev?.errorStash,
     );
     const qubits = record(
       prev?.qubitHistory ?? [],
@@ -342,6 +357,8 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
       qualityTier: weakestTier([qubits.tier ?? "assumed", errors.tier ?? "assumed"]),
       qubitTier: qubits.tier,
       errorTier: errors.tier,
+      errorBasis: errors.basis,
+      errorStash: Object.keys(errors.stash).length ? errors.stash : undefined,
       sources: obs.mergedFrom,
       lastObservedOn: today,
       acceptedOn: today,
@@ -390,7 +407,7 @@ export function reconcileLedger(input: ReconcileInput): ReconcileOutput {
         // again, and restated, when the price is accepted.
         ...(rebased
           ? {}
-          : { errorHistory: errHistory, qubitHistory, errorTier: errors.tier, qubitTier: qubits.tier }),
+          : { errorHistory: errHistory, qubitHistory, errorTier: errors.tier, errorBasis: errors.basis, errorStash: errors.stash, qubitTier: qubits.tier }),
         layerRate,
         lastObservedOn: today,
         consecutiveMissingDays: 0,

@@ -622,3 +622,50 @@ describe("a failed lookup is not a change in the machine", () => {
     expect(points[2].level).toBeCloseTo(1000 * Math.exp(share * Math.log(6000 / 4000)), 4);
   });
 });
+
+describe("a change in which figure is measured is not a change in the machine", () => {
+  const peer = () => device("a:one", "A", 7000);
+  const best = () => device("iqm:e", "IQM", 4000, 54, 0.001);
+  const typical = (error: number) => ({ ...device("iqm:e", "IQM", 4000, 54, error), twoQubitError: o(error, { basis: "median" }) });
+
+  it("restates the day before when the best pair gives way to the typical pair", () => {
+    const points = runDays([
+      [best(), peer()],
+      [best(), peer()],
+      [typical(0.006), peer()],
+      [typical(0.006), peer()],
+    ]);
+    for (const p of points) expect(p.level).toBe(1000);
+    const width = (i: number) => points[i].devices.find((d) => d.id === "iqm:e")!.effectiveWidth;
+    expect(width(3)).toBeLessThan(width(0));
+  });
+
+  it("still moves for a real change once on the new basis", () => {
+    const points = runDays([
+      [best(), peer()],
+      [typical(0.006), peer()],
+      [typical(0.001), peer()],
+      [typical(0.001), peer()],
+    ]);
+    expect(points[1].level).toBe(1000);
+    expect(points.at(-1)!.level).toBeLessThan(1000);
+  });
+
+  it("does not move when one feed for a machine drops out for a day", () => {
+    const from = (feed: string, error: number) => ({ ...device("iqm:e", "IQM", 4000, 54, error), twoQubitError: o(error, { basis: `median:${feed}` }) });
+    const points = runDays([
+      [from("braket", 0.006), peer()],
+      [from("iqm", 0.012), peer()],
+      [from("braket", 0.006), peer()],
+    ]);
+    for (const p of points) expect(p.level).toBe(1000);
+  });
+
+  it("smooths a statistic that returns against its own earlier readings", () => {
+    const from = (feed: string, error: number) => ({ ...device("iqm:e", "IQM", 4000, 54, error), twoQubitError: o(error, { basis: `median:${feed}` }) });
+    const usual = Array.from({ length: 7 }, () => [from("braket", 0.006), peer()]);
+    // A one-day gap, then a single noisy reading on the day the usual feed returns.
+    const points = runDays([...usual, [from("iqm", 0.006), peer()], [from("braket", 0.0095), peer()], [from("braket", 0.006), peer()], [from("braket", 0.006), peer()]]);
+    for (const p of points) expect(p.level).toBeCloseTo(1000, 6);
+  });
+});

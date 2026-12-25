@@ -120,7 +120,6 @@ export async function GET(request: Request) {
           provider: backend.provider,
           kind: backend.kind,
           qubits: backend.qubits,
-          queue_seconds: backend.queueSeconds,
           native_pricing: backend.nativePricing,
           access: accessLabel(backend),
         })),

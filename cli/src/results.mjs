@@ -145,7 +145,6 @@ export function buildResultDocument({ job, result, circuit, session, baseUrl, cl
       backend_name: selected?.displayName ?? null,
       kind: selected?.kind ?? null,
       region: selected?.region ?? null,
-      queue_seconds: selected?.queueSeconds ?? null,
       explanation: decision?.explanation ?? null,
       candidates: (decision?.candidates ?? []).map((candidate) => ({
         backend_id: candidate?.backend?.id ?? null,

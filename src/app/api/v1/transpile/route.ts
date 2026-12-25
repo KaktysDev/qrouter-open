@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicBackend } from "@/lib/qrouter/catalog";
 import { analyzeCircuit } from "@/lib/qrouter/analyze";
 import { resolvePrincipal } from "@/lib/qrouter/auth";
 import { apiError } from "@/lib/qrouter/http";
@@ -44,7 +45,12 @@ export async function POST(request: Request) {
       originalAnalysis,
       compiledAnalysis: result.executionAnalysis,
       transpilation,
-      route: result.decision,
+      // The catalog's typed-in queue and quality estimates stay out of responses.
+      route: {
+        ...result.decision,
+        selected: publicBackend(result.decision.selected),
+        candidates: result.decision.candidates.map((candidate) => ({ ...candidate, backend: publicBackend(candidate.backend) })),
+      },
       quote: result.quote,
       encoding: result.encoding,
     });

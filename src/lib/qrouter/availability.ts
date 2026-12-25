@@ -81,12 +81,6 @@ function ratioPhrase(requested: number, alternative: number, cheaperWord: string
   return `${rounded}x ${alternative < requested ? cheaperWord : pricierWord}`;
 }
 
-function queuePhrase(requestedSeconds: number, alternativeSeconds: number) {
-  const label = (seconds: number) => (seconds < 60 ? "effectively none" : `about ${Math.round(seconds / 60)} min`);
-  if (Math.abs(requestedSeconds - alternativeSeconds) < 60) return null;
-  return `queue time ${label(alternativeSeconds)} versus ${label(requestedSeconds)}`;
-}
-
 /**
  * Plain-language deltas between the backend the caller asked for and one we can
  * actually run, so the choice between alternatives is legible rather than a
@@ -107,13 +101,6 @@ export function differencesFrom(requested: Backend, alternative: Backend, reques
   const cost = ratioPhrase(requestedCost, alternativeCost, "cheaper", "more expensive");
   if (cost) differences.push(`roughly ${cost} for this workload`);
 
-  const queue = queuePhrase(requested.queueSeconds, alternative.queueSeconds);
-  if (queue) differences.push(queue);
-
-  const fidelityDelta = (alternative.fidelity - requested.fidelity) * 100;
-  if (Math.abs(fidelityDelta) >= 0.1) {
-    differences.push(`${Math.abs(fidelityDelta).toFixed(2)} percentage points ${fidelityDelta > 0 ? "higher" : "lower"} two-qubit fidelity`);
-  }
   if (alternative.qubits !== requested.qubits) {
     differences.push(`${alternative.qubits} qubits versus ${requested.qubits}`);
   }
@@ -127,8 +114,6 @@ export interface BackendAlternative {
   kind: Backend["kind"];
   qubits: number;
   estimated_provider_cost: number;
-  queue_seconds: number;
-  fidelity: number;
   differences: string[];
   retry_with: { target: string };
 }
@@ -169,8 +154,6 @@ export function buildAlternatives(
       kind: candidate.backend.kind,
       qubits: candidate.backend.qubits,
       estimated_provider_cost: Math.round(candidate.estimatedProviderCost! * 1_000_000) / 1_000_000,
-      queue_seconds: candidate.backend.queueSeconds,
-      fidelity: candidate.backend.fidelity,
       differences: differencesFrom(requested, candidate.backend, requestedCost ?? 0, candidate.estimatedProviderCost!),
       retry_with: { target: candidate.backend.id },
     }));

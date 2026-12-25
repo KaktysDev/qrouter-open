@@ -47,6 +47,8 @@ export interface RawQpuMetrics {
    * Absent or `false` means "measured this run".
    */
   estimated?: Partial<Record<"fid2q" | "capacity" | "clops" | "qv", boolean>>;
+  /** What `fid2q` is, when the adapter changed how it is taken. */
+  fid2qBasis?: "median";
   /** Optional live signals (used by the optional market-adjustment layer). */
   queueSeconds?: number;
   demandSignal?: number; // 1.0 = neutral

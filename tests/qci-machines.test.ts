@@ -5,8 +5,8 @@ const SECRETS = { ibm: JSON.stringify({ apiKey: "ibm-secret-key-value", crn: "cr
 const tables: Record<string, unknown> = {
   qci_index_points: [{ point: { devices: [{ provider: "IonQ", device: "Forte-1" }, { provider: "IBM", device: "ibm_fez" }, { provider: "AQT", device: "IBEX-Q1" }] } }],
   qci_observations: [
-    { index_date: new Date().toISOString().slice(0, 10), provider: "IBM", device: "ibm_fez", qubits: 156, two_qubit_error: 0.003, qubits_tier: "primary", error_tier: "primary", error_source: "provider.ibm.calibration" },
-    { index_date: new Date().toISOString().slice(0, 10), provider: "AQT", device: "IBEX-Q1", qubits: 12, two_qubit_error: 0.01, qubits_tier: "primary", error_tier: "assumed", error_source: "provider.braket.calibration" },
+    { index_date: new Date().toISOString().slice(0, 10), provider: "IBM", device: "ibm_fez", qubits: 156, two_qubit_error: 0.003, qubits_tier: "primary", error_tier: "primary", error_source: "provider.ibm.calibration", error_basis: null },
+    { index_date: new Date().toISOString().slice(0, 10), provider: "AQT", device: "IBEX-Q1", qubits: 12, two_qubit_error: 0.01, qubits_tier: "primary", error_tier: "assumed", error_source: "provider.braket.calibration", error_basis: null },
   ],
   provider_keys: [{ provider: "ibm", encrypted_key: "sealed-ibm" }],
 };
@@ -23,7 +23,9 @@ vi.mock("@/lib/crypto", () => ({ decryptSecret: () => SECRETS.ibm }));
 vi.mock("@/lib/providers/ibm", async (original) => ({ ...(await original<object>()), getIbmIamToken: async () => "iam-bearer-secret" }));
 vi.mock("@/lib/security/log", () => ({ logRedactedError: () => {} }));
 
-import { assemble, braketAccuracy, machineKey, readBraketDevice, readIbm, readIonq, reportedSpecs } from "@/lib/qci/machines";
+import { assemble, figuresFor, machineKey, readBraketDevice, readIbm, readIonq, reportedSpecs } from "@/lib/qci/machines";
+import { accuracyText, queueRank, queueText } from "@/lib/qci/figures";
+import { braketAccuracy } from "@/lib/providers/calibration";
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -87,10 +89,12 @@ describe("reading what each maker reports", () => {
 
   it("drops an accuracy that is old or is a best pair rather than a typical one", () => {
     const row = { provider: "IQM", device: "Garnet", qubits: 20, two_qubit_error: 0.002, qubits_tier: "primary", error_tier: "primary" };
-    const best = reportedSpecs([{ ...row, index_date: today, error_source: "provider.iqm.calibration" }], today);
-    const stale = reportedSpecs([{ ...row, index_date: "2000-01-01", error_source: "provider.braket.calibration" }], today);
+    const best = reportedSpecs([{ ...row, index_date: today, error_source: "provider.iqm.calibration", error_basis: null }], today);
+    const stale = reportedSpecs([{ ...row, index_date: "2000-01-01", error_source: "provider.braket.calibration", error_basis: null }], today);
     expect(best.get("iqm|garnet")).toEqual({ qubits: 20, accuracy: null });
     expect(stale.get("iqm|garnet")).toEqual({ qubits: 20, accuracy: null });
+    const typical = reportedSpecs([{ ...row, index_date: today, error_source: "provider.iqm.calibration", error_basis: "median" }], today);
+    expect(typical.get("iqm|garnet")?.accuracy).toBeCloseTo(0.998);
   });
 
   it("uses a source that says the machine is up over one that says it is down", () => {
@@ -127,5 +131,41 @@ describe("the public machines endpoint", () => {
     const calls = fetchMock.mock.calls.length;
     await GET();
     expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+});
+
+describe("the Providers page shows reported figures or a dash", () => {
+  const machine = { provider: "IBM", device: "ibm_fez", qubits: 156, accuracy: null, state: "online" as const, queue: { jobs: 2197, atLeast: true as const } };
+
+  it("matches a catalog target to the machine by device name", () => {
+    const figures = figuresFor(
+      [
+        { id: "ibm-fez", kind: "qpu", backendName: "ibm_fez" },
+        { id: "ionq-simulator", kind: "simulator", backendName: "simulator" },
+        { id: "xanadu-borealis", kind: "qpu" },
+      ],
+      [machine],
+    );
+    expect(Object.keys(figures)).toEqual(["ibm-fez"]);
+    expect(queueText(figures["ibm-fez"])).toBe("2,197+ jobs");
+    expect(accuracyText(figures["ibm-fez"])).toBe("—");
+  });
+
+  it("never fills in a figure nobody reported", () => {
+    expect(queueText(undefined)).toBe("—");
+    expect(accuracyText(undefined)).toBe("—");
+    expect(queueText({ state: "offline", queue: null, accuracy: null })).toBe("Offline");
+    expect(queueText({ state: "online", queue: { seconds: 86_448 }, accuracy: 0.9861 })).toBe("24 h");
+    expect(queueRank(undefined)).toBe(Infinity);
+    expect(queueRank({ state: "online", queue: { jobs: 0 }, accuracy: null })).toBe(0);
+  });
+
+  it("orders by what can be compared, with paused machines after working ones", () => {
+    const at = (state: "online" | "paused", queue: { seconds?: number; jobs?: number }) => ({ state, queue, accuracy: null });
+    const sorted = [at("paused", { jobs: 0 }), at("online", { jobs: 2197 }), at("online", { seconds: 86_400 }), at("online", { jobs: 3 }), at("online", { jobs: 0 })]
+      .sort((a, b) => queueRank(a) - queueRank(b) || 0)
+      .map(queueText);
+    expect(sorted).toEqual(["No queue", "24 h", "3 jobs", "2,197 jobs", "Paused"]);
+    expect(queueText(at("paused", { jobs: 2197 }))).toBe("2,197 jobs · paused");
   });
 });

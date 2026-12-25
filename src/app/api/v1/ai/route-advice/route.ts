@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { queueText, type MachineFigures } from "@/lib/qci/figures";
+import { liveFigures } from "@/lib/qci/machines";
 import { generateGeminiText, isGeminiConfigured } from "@/lib/ai/gemini";
 import { createAIChatCompletion, isAIInferenceConfigured } from "@/lib/ai/inference";
 import { consumeAssistantQuota, recordAssistantTokens } from "@/lib/ai/limits";
@@ -21,16 +23,15 @@ const adviceSchema = createJobSchema.extend({
   question: z.string().trim().max(600).optional(),
 });
 
-function publicCandidates(decision: ReturnType<typeof routeCircuit>) {
+function publicCandidates(decision: ReturnType<typeof routeCircuit>, figures: Record<string, MachineFigures>) {
   return decision.candidates.slice(0, 6).map((candidate) => ({
     backend: {
       id: candidate.backend.id,
       displayName: candidate.backend.displayName,
       provider: candidate.backend.provider,
       kind: candidate.backend.kind,
-      queueSeconds: candidate.backend.queueSeconds,
-      fidelity: candidate.backend.fidelity,
-      reliability: candidate.backend.reliability,
+      queue: queueText(figures[candidate.backend.id]),
+      twoQubitAccuracy: figures[candidate.backend.id]?.accuracy ?? null,
     },
     compatible: candidate.compatible,
     rejectionReasons: candidate.rejectionReasons,
@@ -154,7 +155,7 @@ export async function POST(request: Request) {
       failover: { enabled: input.failover, max_attempts: input.max_attempts },
     });
     const { decision, quote } = prepared;
-    const candidates = publicCandidates(decision);
+    const candidates = publicCandidates(decision, await liveFigures(decision.candidates.map((c) => c.backend)));
 
     const prompt = {
       analysis: {

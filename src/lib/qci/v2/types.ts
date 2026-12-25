@@ -60,6 +60,11 @@ export interface Observation<T = number> {
    * rarely); calibration data goes stale within days.
    */
   maxAgeDays: number;
+  /**
+   * The statistic the value is, where that has changed. A reading on a new basis
+   * restates the previous day instead of moving the index (see ledger.ts).
+   */
+  basis?: string;
   /** Set when the value was reused from an earlier run rather than re-fetched. */
   carried?: boolean;
   /** Age in days at the moment it was used. Filled in by the staleness pass. */

@@ -150,8 +150,8 @@ export function withQciSnapshot(_components: QpuComponent[] = []): Backend[] {
   return BACKENDS;
 }
 
-/** JSON catalog contract omits obsolete illustrative rate fields. */
+/** JSON catalog contract omits the typed-in rate, queue and quality estimates. */
 export function publicBackend(backend: Backend) {
-  const { pricePerShot: _shot, pricePerTask: _task, pricePerNqh: _nqh, ...publicFields } = backend;
+  const { pricePerShot: _shot, pricePerTask: _task, pricePerNqh: _nqh, queueSeconds: _queue, fidelity: _fidelity, reliability: _reliability, ...publicFields } = backend;
   return { ...publicFields, nativePricing: backend.nativePricing ?? { kind: "unknown", reason: "Native pricing has not been configured." } };
 }

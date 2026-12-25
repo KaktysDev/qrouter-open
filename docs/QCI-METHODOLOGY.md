@@ -163,6 +163,8 @@ An explicit per-device state machine replaces the freeze mechanism. Its only job
 
 **Stand-ins are not measurements.** When a provider lookup fails, the adapter substitutes a documented constant and labels it `assumed`. An `assumed` reading may describe a device that has never been measured, but it never joins a history of measurements. When a first measurement replaces a stand-in, the previous day is restated on the measured basis, so only a real price change can move the level.
 
+**Which accuracy figure.** The two-qubit error is that of the typical (median) qubit pair, taken from a calibration dated within the last 7 days, never that of the best pair. From 25 December 2026 this covers AWS Braket calibration data and IQM's own, which previously entered as a stand-in and as the best pair. Readings are kept per statistic and per source. When the source or statistic changes, the previous day is restated on the new one, so the switch itself does not move the level, and a source that returns is smoothed against its own earlier readings. Analog machines such as QuEra Aquila have no two-qubit gates, so there is nothing to measure and they stay marked `assumed`.
+
 **Coverage is published.** Every point carries `coverage` — the share of basket weight actually re-measured that day — and is labelled `final` or `provisional` (threshold 60%). A thin day is visible rather than being presented with the same confidence as a full one.
 
 ---

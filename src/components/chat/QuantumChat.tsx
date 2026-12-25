@@ -219,7 +219,6 @@ interface QuoteState {
   format?: "openqasm2" | "openqasm3";
   backend?: string;
   backendId?: string;
-  queueSeconds?: number;
   total?: number;
   analysis?: { qubits: number; depth: number; complexity: string };
   encoding?: import("@/lib/qrouter/encoding/types").EncodingTrace;
@@ -321,7 +320,6 @@ function JobProposalCard({
           format,
           backend: data.decision.selected.displayName,
           backendId: data.decision.selected.id,
-          queueSeconds: data.decision.selected.queueSeconds,
           total: data.quote.total,
           analysis: data.analysis,
           encoding: data.encoding ?? data.decision?.encoding,

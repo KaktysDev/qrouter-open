@@ -7,7 +7,9 @@
 
 import { GetDeviceCommand, SearchDevicesCommand } from "@aws-sdk/client-braket";
 import { decryptSecret } from "@/lib/crypto";
+import type { MachineFigures } from "@/lib/qci/figures";
 import { BRAKET_QPU_REGIONS, braketClient, parseBraketCreds } from "@/lib/providers/braket";
+import { ACCURACY_DAYS, braketAccuracy, daysAgo, type BraketCalibration } from "@/lib/providers/calibration";
 import { getIbmIamToken, medianTwoQubitError, parseIbmCreds } from "@/lib/providers/ibm";
 import { IBM_API_VERSION, ibmApiBase } from "@/lib/qrouter/hardware/ibm";
 import { logRedactedError } from "@/lib/security/log";
@@ -48,6 +50,32 @@ export interface LiveStatus {
   accuracy?: number | null;
 }
 
+/**
+ * Live figures for the router's catalog targets, keyed by target id. A target is
+ * matched by its device name; simulators and machines the index does not follow
+ * are absent, and show as dashes.
+ */
+export function figuresFor(
+  backends: Array<{ id: string; kind: string; backendName?: string }>,
+  machines: Machine[],
+): Record<string, MachineFigures> {
+  // Device names are distinctive enough to match across "aws-braket" and the maker.
+  const device = (name: string) => machineKey("", name);
+  const known = new Map(machines.map((m) => [device(m.device), m]));
+  const out: Record<string, MachineFigures> = {};
+  for (const backend of backends) {
+    if (backend.kind !== "qpu" || !backend.backendName) continue;
+    const m = known.get(device(backend.backendName));
+    if (m) out[backend.id] = { accuracy: m.accuracy, state: m.state, queue: m.queue };
+  }
+  return out;
+}
+
+/** The same, read now. */
+export async function liveFigures(backends: Array<{ id: string; kind: string; backendName?: string }>) {
+  return figuresFor(backends, (await getMachines()).machines);
+}
+
 /** "ibm_fez", "Forte Enterprise 1" and "qpu.forte-enterprise-1" all compare cleanly. */
 export function machineKey(provider: string, device: string): string {
   const plain = (s: string) => s.toLowerCase().replace(/^qpu\./, "").replace(/[^a-z0-9]/g, "");
@@ -55,9 +83,6 @@ export function machineKey(provider: string, device: string): string {
 }
 
 const TIMEOUT_MS = 8_000;
-/** Calibration drifts daily, so an accuracy older than this is not shown. */
-const ACCURACY_DAYS = 7;
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const count = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const positive = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
 
@@ -100,50 +125,6 @@ export function readIbm(body: unknown): Map<string, LiveStatus> {
     });
   }
   return found;
-}
-
-const fidelity = (v: unknown): v is number => typeof v === "number" && v > 0 && v < 1;
-
-function median(values: number[]): number | null {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-interface BraketCalibration {
-  paradigm?: { qubitCount?: unknown };
-  service?: { updatedAt?: string };
-  standardized?: {
-    updatedAt?: string;
-    twoQubitProperties?: Record<string, { twoQubitGateFidelity?: Array<{ gateName?: string; fidelity?: unknown }> }>;
-    twoQubitGateFidelity?: Array<{ fidelity?: unknown }>;
-  };
-  provider?: { properties?: { updated_at?: string; mean_two_qubit_gate_fidelity?: { value?: unknown } } };
-}
-
-/**
- * Two-qubit gate accuracy from a device's AWS calibration data: the middle qubit
- * pair, not the best one, so that it compares with IBM's median.
- */
-export function braketAccuracy(doc: BraketCalibration, since: string): number | null {
-  // A calibration with no date, or an old one, is not shown as current.
-  const dated = doc.standardized?.updatedAt ?? doc.provider?.properties?.updated_at ?? doc.service?.updatedAt;
-  if (!dated || dated.slice(0, 10) < since) return null;
-  // Listed per qubit pair (IQM). CZ is the native gate; other entries measure something else.
-  const perPair = Object.values(doc.standardized?.twoQubitProperties ?? {}).flatMap((pair) =>
-    (pair.twoQubitGateFidelity ?? [])
-      .filter((g) => g.gateName?.toLowerCase() === "cz")
-      .map((g) => g.fidelity)
-      .filter(fidelity),
-  );
-  if (perPair.length) return median(perPair);
-  // Listed once for the whole device (trapped ions).
-  const whole = (doc.standardized?.twoQubitGateFidelity ?? []).map((g) => g.fidelity).filter(fidelity);
-  if (whole.length) return median(whole);
-  // AQT also publishes its own average, as a percentage.
-  const mean = doc.provider?.properties?.mean_two_qubit_gate_fidelity?.value;
-  return typeof mean === "number" && mean > 50 && mean < 100 ? mean / 100 : null;
 }
 
 /** AWS counts waiting tasks, split by priority; it publishes no wait time. */
@@ -219,6 +200,7 @@ interface Listed {
 interface ObservationRow {
   index_date: string;
   error_source: string | null;
+  error_basis: string | null;
   provider: string;
   device: string;
   qubits: number | string | null;
@@ -242,8 +224,8 @@ export function reportedSpecs(rows: ObservationRow[], accuracySince: string): Ma
     const qubits = Number(row.qubits);
     const error = Number(row.two_qubit_error);
     if (spec.qubits === null && REPORTED.has(row.qubits_tier ?? "") && qubits > 0) spec.qubits = qubits;
-    // The IQM adapter records the best qubit pair, which does not compare with a median.
-    const comparable = !(row.error_source ?? "").startsWith("provider.iqm.");
+    // IQM rows written before the median was taken hold the best qubit pair.
+    const comparable = row.error_basis?.startsWith("median") || !(row.error_source ?? "").startsWith("provider.iqm.");
     if (spec.accuracy === null && comparable && row.index_date >= accuracySince && REPORTED.has(row.error_tier ?? "") && error > 0 && error < 1) {
       spec.accuracy = 1 - error;
     }
@@ -292,7 +274,7 @@ async function load(): Promise<Machines> {
     admin.from("qci_index_points").select("point").order("index_date", { ascending: false }).limit(1),
     admin
       .from("qci_observations")
-      .select("index_date, provider, device, qubits, two_qubit_error, qubits_tier:raw->qubits->>tier, error_tier:raw->twoQubitError->>tier, error_source:raw->twoQubitError->>source")
+      .select("index_date, provider, device, qubits, two_qubit_error, qubits_tier:raw->qubits->>tier, error_tier:raw->twoQubitError->>tier, error_source:raw->twoQubitError->>source, error_basis:raw->twoQubitError->>basis")
       .gte("index_date", daysAgo(60))
       .order("index_date", { ascending: false })
       .limit(1000),

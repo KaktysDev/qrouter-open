@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Clock3, Cpu, GitBranch, Gauge, Route } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Clock3, Cpu, GitBranch, Gauge } from "lucide-react";
 import { loadPublicRoutingContext } from "@/lib/qrouter/routingContext";
+import { accuracyText, queueText } from "@/lib/qci/figures";
+import { liveFigures } from "@/lib/qci/machines";
 import { describeProviderPricing, pricingDate } from "@/components/providers/pricing-display";
 
 export default async function ProviderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -9,12 +11,13 @@ export default async function ProviderPage({ params }: { params: Promise<{ id: s
   const backend = backends.find((item) => item.id === id);
   if (!backend) notFound();
   const rate = describeProviderPricing(backend, Date.now());
+  const figures = (await liveFigures([backend]))[backend.id];
   return <div className="console-page provider-detail-page">
     <Link className="provider-back" href="/dashboard/providers"><ArrowLeft size={13} /> All providers</Link>
     <header className="provider-detail-hero"><div className="provider-mark large">{backend.displayName.slice(0, 2).toUpperCase()}</div><div><p>{backend.provider} / {backend.kind}</p><h1>{backend.displayName}</h1><span>{backend.description}</span></div><div><span className={backend.available ? "catalog-live" : "catalog-standby"}><i />{backend.available ? "Configured" : "Unavailable"}</span><Link href={`/dashboard/github/deploy?target=${backend.id}`}>Run a circuit <ArrowRight size={13} /></Link></div></header>
     <nav className="provider-detail-tabs"><a href="#overview" className="active">Overview</a><a href="#pricing">Pricing</a><a href="#capabilities">Capabilities</a><a href="#routing">Routing</a></nav>
-    <div className="console-note">{backend.capabilityNote ?? "Configuration status does not guarantee current execution access. Compatibility, rate validity and operational health are checked again for your circuit."} Queue and quality values below are catalog observations, not workload-success guarantees.</div>
-    <section className="provider-detail-stats" id="overview"><div><Clock3 size={14} /><span>Catalog queue</span><b>{backend.queueSeconds}s</b></div><div><Cpu size={14} /><span>Capacity</span><b>{backend.qubits} qubits</b></div><div><Gauge size={14} /><span>Calibration proxy</span><b>{(backend.fidelity * 100).toFixed(2)}%</b></div><div><Route size={14} /><span>Catalog reliability</span><b>{(backend.reliability * 100).toFixed(1)}%</b></div></section>
+    {backend.capabilityNote && <div className="console-note">{backend.capabilityNote}</div>}
+    <section className="provider-detail-stats" id="overview"><div><Clock3 size={14} /><span>Queue now</span><b>{queueText(figures)}</b></div><div><Cpu size={14} /><span>Capacity</span><b>{backend.qubits} qubits</b></div><div><Gauge size={14} /><span>Two-qubit accuracy</span><b>{accuracyText(figures)}</b></div></section>
     <div className="provider-detail-grid">
       <section className="provider-detail-section" id="pricing"><header><h2>Native pricing evidence</h2><span>{rate.known ? "Dated rate configured" : "Paid routing blocked"}</span></header><div className="provider-price-line"><span><b>{backend.displayName}</b><small>{backend.region ?? "Provider cloud"}</small></span><span><small>Native billing rate</small><b>{rate.label}</b></span><span><small>1,024 shots · one attempt · fees excluded</small><b>{rate.estimate != null ? `$${rate.estimate.toFixed(4)}` : "Unavailable"}</b></span></div><p className="provider-description">{rate.reason}</p><dl><div><dt>Execution channel</dt><dd>{rate.channel ?? "Unknown"}</dd></div><div><dt>Rate observed</dt><dd>{pricingDate(rate.observedAt)}</dd></div><div><dt>Valid until</dt><dd>{pricingDate(rate.validUntil)}</dd></div><div><dt>Source</dt><dd><code>{rate.source ?? "No native rate source"}</code></dd></div></dl><Link href="/pricing">View compilation and platform fees <ArrowRight size={13} /></Link></section>
       <section className="provider-detail-section" id="routing"><header><h2>Routing contract</h2><span>QRouter API v1</span></header><dl><div><dt>Target ID</dt><dd><code>{backend.id}</code></dd></div><div><dt>Provider</dt><dd>{backend.provider}</dd></div><div><dt>Connectivity</dt><dd>{backend.connectivity}</dd></div><div><dt>Fallbacks</dt><dd>Policy controlled</dd></div></dl></section>
