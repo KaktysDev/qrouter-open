@@ -17,7 +17,7 @@ declare
   fn text;
 begin
   foreach target in array array['artifacts','circuits','contact_submissions','credit_accounts','execution_groups',
-    'experiment_runs','experiments','github_connections','job_attempts','job_events','jobs','ledger_entries',
+    'experiment_runs','experiments','github_connections','job_events','jobs','ledger_entries',
     'organization_members','organizations','profiles','projects','provider_usage_reconciliation','qci_factors',
     'qci_index_points','qci_snapshots','quotes','user_reports','webhook_deliveries','webhook_endpoints'] loop
     if exists (select 1 from pg_class where oid = to_regclass('public.' || target) and relrowsecurity) then
@@ -29,7 +29,11 @@ begin
       execute format('grant select on table public.%I to anon', target);
     end if;
   end loop;
-  foreach target in array array['contact_submissions','user_reports'] loop
+  -- The contact inbox: only the read flag.
+  if exists (select 1 from pg_class where oid = to_regclass('public.contact_submissions') and relrowsecurity) then
+    grant update (read) on table public.contact_submissions to authenticated;
+  end if;
+  foreach target in array array['user_reports'] loop
     if exists (select 1 from pg_class where oid = to_regclass('public.' || target) and relrowsecurity) then
       execute format('grant update on table public.%I to authenticated', target);
     end if;

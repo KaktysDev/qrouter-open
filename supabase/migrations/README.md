@@ -34,3 +34,10 @@ email to an address on the admin, inbox or invite lists. Changes no rows.
 
 The table access newer Supabase projects no longer grant by themselves. It
 changes nothing on a project that already has it.
+
+## `20261225000003_close_review_findings.sql`
+
+Lets inbox readers change only the read flag, limits a workspace to 5 webhook
+endpoints and 64 KB of result per delivery, shows a job's result only once it
+has completed, and stops the admin functions being called without signing in.
+Changes no rows.

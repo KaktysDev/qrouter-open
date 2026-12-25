@@ -60,7 +60,7 @@ const endpoints = [
   ["GET", "/api/v1/jobs/{id}/transpiled", "Download the provider-targeted OpenQASM artifact."],
   ["POST", "/api/v1/jobs/{id}/advance", "Drive one of your own jobs forward when no fleet scheduler is deployed."],
   ["POST", "/api/v1/jobs/{id}/cancel", "Request cancellation and release reserved credits."],
-  ["POST", "/api/v1/webhooks", "Register an HTTPS endpoint and issue a signing secret."],
+  ["POST", "/api/v1/webhooks", "Register an HTTPS endpoint and issue a signing secret. Up to 5 per workspace; a result over 64 KB is left out, so fetch the job to read it."],
   ["GET", "/api/v1/webhooks/deliveries", "Inspect delivery attempts, retries, and terminal failures."],
 ];
 
