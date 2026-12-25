@@ -10,9 +10,13 @@ const NS='http://www.w3.org/2000/svg';
 const el=(tag,attrs,parent)=>{const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(parent)parent.appendChild(n);return n};
 /* The price view reads /api/qci. The values below are those of 23 Dec 2026 and show only until it answers. */
 const MAKER={IonQ:['ionq.svg',2],IBM:['ibm.svg',1],Rigetti:['rigetti.svg',4],AQT:['aqt.svg',2],IQM:['iqm.png',1],QuEra:['quera.svg',3]};
-const row=(p,d,v)=>[p==='IBM'?'IBM '+d.replace(/^ibm_/,'').replace(/^./,c=>c.toUpperCase()):p+' '+d,v,MAKER[p][0],MAKER[p][1]];
+const row=(p,d,v)=>[p==='IBM'?'IBM '+d.replace(/^ibm_/,'').replace(/^./,c=>c.toUpperCase()):p+' '+d,v,MAKER[p][0],MAKER[p][1],p+':'+d];
+/* live figures per machine, keyed like the rows above; a figure nobody reported stays a dash */
+const MACHINES={};
+const waitText=s=>s<60?'<1 min':s<3600?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' days';
+const queueText=m=>{if(!m)return'\u2014';if(m.state==='offline')return'Offline';const q=m.queue;if(!q)return m.state==='paused'?'Paused':'\u2014';if(typeof q.seconds==='number')return waitText(q.seconds);return q.jobs===0?'No queue':q.jobs.toLocaleString('en-US')+(q.atLeast?'+':'')+(q.jobs===1?' job':' jobs')};
 const RATES=[row('IonQ','Forte-Enterprise-1',7000),row('IonQ','Forte-1',7000),row('IBM','ibm_fez',5760),row('IBM','ibm_kingston',5760),row('IBM','ibm_marrakesh',5760),row('AQT','IBEX-Q1',4800),row('IQM','Emerald',4000),row('IQM','Garnet',3000),row('QuEra','Aquila',2500)];
-const LIVE={price:5317,level:null,fallback:false};
+const LIVE={price:5317,level:null,real:false};  /* real: the prices have come from the feed */
 const logo=f=>'/home/img/logos/'+f;
 
 /* Everything the 3D stage and the page need to know about each other */
@@ -101,7 +105,7 @@ let stepNow=-2,clip='';
 function story(dt){
   const s=stages[X.view];X.covered=!s||y>=s.top+s.h-2;
   /* the 3D scene and its labels end where their story ends */
-  const vis=s&&s.h>1?clamp(s.top+s.h-y,0,X.H):X.H,cl=vis>=X.H?'':ez(vis/X.H,.75,1).toFixed(3);
+  const vis=s&&s.h>1?clamp(s.top+s.h-y,0,X.H):X.H,inn=X.view==='qci'&&s?ez((y+X.H-s.top)/X.H,.15,.85):1,o=Math.min(vis>=X.H?1:ez(vis/X.H,.75,1),inn),cl=o>=1?'':o.toFixed(3);
   if(cl!==clip){clip=cl;$('#gl').style.opacity=cl;$$('.over').forEach(o=>o.style.opacity=cl)}
   if(X.view==='router'){
     X.target=depth();X.cur+=(X.target-X.cur)*(still||!dt?1:1-Math.exp(-dt*6));
@@ -181,30 +185,36 @@ const qtags=[];
   const make=(cls,inner)=>{const d=document.createElement('div');d.className=cls;d.innerHTML=inner;return d};
   function pick(i){X.sel=i;bs.forEach((b,k)=>b.setAttribute('aria-pressed',k===i));qtags.forEach((q,k)=>k<RATES.length&&q.classList.toggle('sel',k===i));kick()}
   function build(){
-    list.textContent='';host.textContent='';qtags.length=0;
+    list.textContent='';host.textContent='';qtags.length=0;list.append(head());
     /* names come from the feed, so they go in as text, never as markup */
     bs=RATES.map(([n,v,f],i)=>{const b=document.createElement('button');b.type='button';
-      b.innerHTML=`<span class="plate"><img src="${logo(f)}" alt=""></span><span></span><span></span>`;b.children[1].textContent=n;b.children[2].textContent='$'+num(v);
+      b.innerHTML=`<span class="plate"><img src="${logo(f)}" alt=""></span><span class="nm"></span><span class="mx"><span class="qb"></span><span class="ac"></span><span class="qu"></span></span><span class="pr"></span>`;b.querySelector('.nm').textContent=n;b.querySelector('.pr').textContent=LIVE.real?'$'+num(v):'\u2014';
       list.append(b);b.addEventListener('click',()=>{hold=y;pick(i)});return b});
-    RATES.forEach(([n,v,f])=>{const d=make('qtag',`<div><span class="plate"><img src="${logo(f)}" alt=""></span><b></b></div>`);d.querySelector('img').alt=n;d.querySelector('b').textContent='$'+num(v);host.append(d);qtags.push(d)});
-    const avg=make('qtag ix','<div><b></b></div>');avg.querySelector('b').textContent='Average $'+num(LIVE.price);host.append(avg);qtags.push(avg);
+    fill();
+    RATES.forEach(([n,v,f])=>{const d=make('qtag',`<div><span class="plate"><img src="${logo(f)}" alt=""></span><b></b></div>`);d.querySelector('img').alt=n;d.querySelector('b').textContent=LIVE.real?'$'+num(v):'';host.append(d);qtags.push(d)});
+    const avg=make('qtag ix','<div><b></b></div>');avg.querySelector('b').textContent=LIVE.real?'Average $'+num(LIVE.price):'';host.append(avg);qtags.push(avg);
     pick(0);
   }
+  function head(){const h=make('qhead','<span></span><span>Machine</span><span class="mx"><span>Qubits</span><span>Accuracy</span><span>Queue</span></span><span class="pr">Per hour</span>');h.setAttribute('aria-hidden','true');return h}
+  function fill(){bs.forEach((b,i)=>{const [n,v,,,key]=RATES[i],m=MACHINES[key]||null,set=(sel,text)=>{const e=b.querySelector(sel);e.textContent=text;e.classList.toggle('na',text==='\u2014')};
+    const qb=m&&m.qubits?String(m.qubits):'\u2014',ac=m&&m.accuracy?(m.accuracy*100).toFixed(1)+'%':'\u2014',qu=queueText(m);
+    set('.qb',qb);set('.ac',ac);set('.qu',qu);
+    /* a paused machine still takes jobs, so its queue stays and the name says it is paused */
+    const nm=b.querySelector('.nm'),paused=!!m&&m.state==='paused',tag=nm.querySelector('i');if(paused&&!tag){const t=document.createElement('i');t.textContent='paused';nm.append(t)}else if(!paused&&tag)tag.remove();b.querySelector('.qu').classList.toggle('off',qu==='Offline'||qu==='Paused'||qu==='No queue');
+    b.setAttribute('aria-label',[n,qb!=='\u2014'&&qb+' qubits',ac!=='\u2014'&&ac+' accuracy',qu!=='\u2014'&&'queue '+qu,paused&&qu!=='Paused'&&'paused',LIVE.real&&'$'+num(v)+' per hour'].filter(Boolean).join(', '))})}
+  X.fill=fill;
   X.pick=i=>{hold=y;pick(i)};
   X.relist=build;
   every($('#qx .pin'),()=>{
     const n=RATES.length,p=prog(qxB);if(hold!==null&&Math.abs(y-hold)>X.H*.25)hold=null;
     if(hold===null&&!still){const i=clamp(Math.floor(p*(n+.2)),0,n-1);if(i!==X.sel)pick(i)}});
   build();
-  const q=$('#qnum');
-  /* the headline: the index counts from its 1,000 start to today; without it, the hourly price */
-  X.showQ=k=>{if(LIVE.level!==null)q.textContent=num(1000+(LIVE.level-1000)*k,1);else if(LIVE.fallback)q.textContent='$'+num(LIVE.price*k)};
-  X.countQ=()=>{if(still)return;const t0=performance.now();const f=()=>{const k=clamp((performance.now()-t0)/1500,0,1);X.showQ(1-Math.pow(1-k,4));if(k<1)requestAnimationFrame(f)};f()};
 })();
 
 /* The index since it started: every recorded day, nothing drawn that was not recorded */
 (function(){
-  const s=$('#flatsvg'),sec=$('#flat'),b=box(s);let pts=[],len=1,line=null,dot=null,end=null,W=0;
+  const s=$('#flatsvg'),b=box(s);let pts=[],len=1,line=null,dot=null,end=null,W=0,t0=performance.now();
+  X.countQ=()=>{t0=performance.now();W=0;draw()};
   const month=(t,opt)=>new Date(t*1000).toLocaleDateString('en-US',{month:opt||'short',timeZone:'UTC'});
   function draw(){
     const w=s.clientWidth,h=s.clientHeight;if(!w||w===W||pts.length<2)return;W=w;s.textContent='';s.setAttribute('viewBox',`0 0 ${w} ${h}`);
@@ -222,13 +232,13 @@ const qtags=[];
     end=el('text',{x:w-4,y:py(last.level)+(Math.abs(py(last.level)-py(1000))<22?24:5),'text-anchor':'end',class:'now'},s);end.textContent=num(last.level,1);
   }
   X.chart=series=>{
-    pts=series.filter(p=>typeof p.level==='number'&&isFinite(p.level));sec.hidden=pts.length<2;if(sec.hidden)return;
+    pts=series.filter(p=>typeof p.level==='number'&&isFinite(p.level));s.style.display=pts.length<2?'none':'';if(pts.length<2)return;
     $('#flathead').textContent='The index since '+month(pts[0].time,'long')+'.';
     s.setAttribute('aria-label',`The index level from ${num(pts[0].level)} when it started to ${num(pts[pts.length-1].level,1)} now.`);
-    W=0;measure();
+    t0=performance.now();W=0;measure();
   };
   hooks.push(()=>{W=0;draw()});
-  every(s,()=>{if(!line)return;const k=still?1:smooth((y+X.H-b.top)/(X.H*.45));line.setAttribute('stroke-dashoffset',len*(1-k));
+  every(s,()=>{if(!line)return;const k=still?1:Math.min(smooth((y+X.H-b.top)/(X.H*.45)),1-Math.pow(1-clamp((performance.now()-t0)/1600,0,1),3));line.setAttribute('stroke-dashoffset',len*(1-k));
     const p=line.getPointAtLength(len*k);dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);end.style.opacity=k>.98?1:0});
 })();
 
@@ -236,31 +246,28 @@ const qtags=[];
 (function(){
   const apply=d=>{
     if(!d||!d.hasData||!d.latest)return;
-    const price=Number(d.latest.usdPerQpuHour),before=JSON.stringify([LIVE.price,RATES]);
+    const price=Number(d.latest.usdPerQpuHour),before=JSON.stringify([LIVE.price,RATES,LIVE.real]);
     const rows=(Array.isArray(d.basket)?d.basket:[]).filter(m=>MAKER[m.provider]&&Number(m.usdPerHour)>0&&typeof m.device==='string').slice(0,14).map(m=>row(m.provider,m.device,Number(m.usdPerHour)));
     if(price>0)LIVE.price=price;
-    if(rows.length)RATES.splice(0,RATES.length,...rows);
-    if(JSON.stringify([LIVE.price,RATES])!==before){X.relist();if(X.rebuild)X.rebuild()}
+    if(rows.length){RATES.splice(0,RATES.length,...rows);LIVE.real=true}
+    if(JSON.stringify([LIVE.price,RATES,LIVE.real])!==before){X.relist();if(X.rebuild)X.rebuild()}
     const day=new Date(d.latest.ts).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
     const stamp=(d.latest.status==='final'?'':'Provisional \u00b7 ')+day;
     const series=Array.isArray(d.series)?d.series:[];
     const level=Number(d.latest.level);
-    if(level>0){
-      LIVE.level=level;
-      const first=series.find(p=>Number(p.level)>0);
-      const from=first&&Math.abs(first.level-1000)<.5?' on '+new Date(first.time*1000).toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'}):'';
-      $('#qhow').textContent=`It started at 1,000${from}. Higher means you get less for your money.`;
-      $('#qnote').textContent=`Typical list price $${num(LIVE.price)} an hour, across ${RATES.length} machines \u00b7 ${stamp}`;
-      X.showQ(1);
-    }else $('#qnote').textContent=stamp;
-    $('#flatnote').textContent=series.length>1&&series.every(p=>p.value===series[0].value)?`List price per hour: unchanged at $${num(series[0].value)}.`:'';
+    if(level>0)LIVE.level=level;
+    $('#flatnote').textContent=stamp;
     X.chart(series);
   };
-  const priceOnly=()=>{
+  const failed=()=>{
     if(LIVE.level!==null)return;
-    LIVE.fallback=true;$('#qlead').textContent='One hour of a quantum computer.';$('#qhow').textContent='';X.showQ(1);
+    $('#flathead').textContent='The index.';$('#flatsvg').style.display='none';
+    $('#flatnote').textContent='The latest figures could not be loaded.';
   };
-  fetch('/api/qci').then(r=>r.ok?r.json():null).then(d=>{apply(d);priceOnly()}).catch(priceOnly);
+  fetch('/api/qci').then(r=>r.ok?r.json():null).then(d=>{apply(d);failed()}).catch(failed);
+  /* qubits, accuracy and queues: asked for separately so a slow maker never holds up the page */
+  fetch('/api/qci/machines').then(r=>r.ok?r.json():null).then(d=>{
+    (d&&Array.isArray(d.machines)?d.machines:[]).forEach(m=>{MACHINES[m.provider+':'+m.device]=m});X.fill()}).catch(()=>{});
 })();
 
 /* ── Contact the team ── */
@@ -595,10 +602,10 @@ const qtags=[];
   function qci(t,dt,nar){
     const p=smooth(X.qp),asp=W/H,intro=still?0:Math.pow(1-clamp(started/2.6,0,1),4);qz=p;drawQ(dt);pulseL.intensity=0;
     const d0=Math.max((nar?6.9:6.4)/(tan*asp),nar?0:21.5);
-    const left=nar?0:$('#qls').getBoundingClientRect().right+36,span=Math.max(360,Math.min(W-30,(W+1440)/2-60)-left);
-    const d1=nar?15:(RATES.length*1.32+1.34)*W/span/2/(tan*asp),sx=nar?0:(left+span/2-W/2)/W;
+    const left=nar?0:$('#qls').getBoundingClientRect().right+36,span=Math.max(240,Math.min(W-30,(W+1440)/2-60)-left);
+    const d1=nar?27:(RATES.length*1.32+1.34)*W/span/2/(tan*asp),sx=nar?0:(left+span/2-W/2)/W;
     const d=lerp(d0,d1,p)*(1+intro*.35);
-    aim(60,nar?SX(X.sel)*p:0,lerp(1.3,1.45,p),d,lerp(.18,.2,p)+ly*.05+intro*.3,(still?0:Math.sin(t*.2)*.08*(1-.6*p))+lx*(nar?.18:lerp(.18,.06,p))-intro*.8,lerp(0,sx,p),lerp(nar?.2:.25,nar?.04:.03,p));
+    aim(60,nar?SX(X.sel)*p:0,lerp(1.3,1.45,p),d,lerp(.18,.2,p)+ly*.05+intro*.3,(still?0:Math.sin(t*.2)*.08*(1-.6*p))+lx*(nar?.18:lerp(.18,.06,p))-intro*.8,lerp(0,sx,p),lerp(nar?.2:.25,nar?(H<760?-.085:-.12):.03,p));
     cols.forEach((c,i)=>project(qtags[i],60+SX(i),Math.max(.1,c.y)+c.my+(i===X.sel?1.22:1),SZ(i),(still||dropT>1.1+i*.07)&&(nar?p>.6&&i===X.sel:p<.5||i===X.sel)));
     project(qtags[RATES.length],60-(RATES.length*.66+1.22),IY,-.6,!nar&&p<.4);$('#qtags').classList.toggle('lite',p>.5);
   }

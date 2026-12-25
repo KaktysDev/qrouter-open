@@ -48,7 +48,7 @@ function statusName(b: IbmBackend): string {
 }
 
 /** IBM sends `{ value, unit }`. The median only: the best pair is a different measure. */
-function medianTwoQubitError(b: IbmBackend): number | undefined {
+export function medianTwoQubitError(b: Pick<IbmBackend, "performance_metrics">): number | undefined {
   const reading = b.performance_metrics?.two_q_error_median;
   const value = typeof reading === "object" ? reading?.value : reading;
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
@@ -56,7 +56,7 @@ function medianTwoQubitError(b: IbmBackend): number | undefined {
   return rate > 0 && rate < 1 ? rate : undefined;
 }
 
-function parseCreds(apiKey: string): IbmCreds | null {
+export function parseIbmCreds(apiKey: string): IbmCreds | null {
   try {
     const c = JSON.parse(apiKey);
     if (c && c.apiKey && c.crn) {
@@ -87,8 +87,9 @@ function credsProblem(raw: string): string {
 }
 
 /** Exchange an IBM Cloud API key for a short-lived IAM bearer token. */
-async function getIamToken(apiKey: string): Promise<string> {
+export async function getIbmIamToken(apiKey: string, signal?: AbortSignal): Promise<string> {
   const res = await fetch(IAM_URL, {
+    signal,
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -204,20 +205,20 @@ export const ibm: ProviderAdapter = {
   ],
 
   async fetchMetrics(apiKey: string): Promise<RawQpuMetrics[]> {
-    const creds = parseCreds(apiKey);
+    const creds = parseIbmCreds(apiKey);
     if (!creds) return [];
-    const token = await getIamToken(creds.apiKey);
+    const token = await getIbmIamToken(creds.apiKey);
     const backends = await fetchBackends(token, creds.crn);
     return backends.filter(isOnline).map(mapBackendToMetrics);
   },
 
   async testConnection(apiKey: string): Promise<ProviderTestResult> {
-    const creds = parseCreds(apiKey);
+    const creds = parseIbmCreds(apiKey);
     if (!creds) {
       return { ok: false, message: credsProblem(apiKey) };
     }
     try {
-      const token = await getIamToken(creds.apiKey);
+      const token = await getIbmIamToken(creds.apiKey);
       const backends = await fetchBackends(token, creds.crn);
       const online = backends.filter(isOnline);
       const details = backends

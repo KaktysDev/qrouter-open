@@ -34,7 +34,7 @@ interface BraketCreds {
 }
 
 /** AWS regions that host Braket QPUs (simulator-only regions omitted). */
-const QPU_REGIONS = ["us-east-1", "us-west-1", "eu-north-1"];
+export const BRAKET_QPU_REGIONS = ["us-east-1", "us-west-1", "eu-north-1"];
 
 /** Sourced from the dedicated direct adapter instead of Braket. Lowercased. */
 const EXCLUDED_PROVIDERS = new Set(["ionq"]);
@@ -54,7 +54,7 @@ function infoFor(providerName: string) {
   return PROVIDER_INFO[providerName.trim().toLowerCase()] ?? DEFAULT_INFO;
 }
 
-function parseCreds(apiKey: string): BraketCreds | null {
+export function parseBraketCreds(apiKey: string): BraketCreds | null {
   try {
     const c = JSON.parse(apiKey);
     if (c && c.accessKeyId && c.secretAccessKey) {
@@ -72,10 +72,10 @@ function parseCreds(apiKey: string): BraketCreds | null {
 
 /** Every QPU region to query: the configured one plus all known QPU regions. */
 function regionsToSearch(creds: BraketCreds): string[] {
-  return [...new Set([creds.region, ...QPU_REGIONS])];
+  return [...new Set([creds.region, ...BRAKET_QPU_REGIONS])];
 }
 
-function makeClient(creds: BraketCreds, region: string): BraketClient {
+export function braketClient(creds: BraketCreds, region: string): BraketClient {
   return new BraketClient({
     region,
     credentials: { accessKeyId: creds.accessKeyId, secretAccessKey: creds.secretAccessKey },
@@ -137,7 +137,7 @@ interface RegionDevice {
 /** List ONLINE, non-excluded QPU summaries in one region (fail-soft on error). */
 async function listRegionQpus(creds: BraketCreds, region: string): Promise<RegionDevice[]> {
   try {
-    const client = makeClient(creds, region);
+    const client = braketClient(creds, region);
     const search = await client.send(new SearchDevicesCommand({ filters: [] }));
     return (search.devices ?? [])
       .filter((d) => d.deviceType === "QPU" && !!d.deviceArn)
@@ -169,7 +169,7 @@ export const braket: ProviderAdapter = {
   ],
 
   async fetchMetrics(apiKey: string): Promise<RawQpuMetrics[]> {
-    const creds = parseCreds(apiKey);
+    const creds = parseBraketCreds(apiKey);
     if (!creds) return [];
 
     const regions = regionsToSearch(creds);
@@ -189,7 +189,7 @@ export const braket: ProviderAdapter = {
     const metrics: RawQpuMetrics[] = [];
     for (const dev of online) {
       try {
-        const client = makeClient(creds, dev.region);
+        const client = braketClient(creds, dev.region);
         const full = await client.send(new GetDeviceCommand({ deviceArn: dev.arn }));
         let caps: Record<string, unknown> = {};
         if (full.deviceCapabilities) {
@@ -216,7 +216,7 @@ export const braket: ProviderAdapter = {
   },
 
   async testConnection(apiKey: string): Promise<ProviderTestResult> {
-    const creds = parseCreds(apiKey);
+    const creds = parseBraketCreds(apiKey);
     if (!creds) {
       return { ok: false, message: "Enter Access key ID, Secret access key and Region." };
     }

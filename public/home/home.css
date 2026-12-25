@@ -129,14 +129,19 @@ figcaption{position:absolute;z-index:1;left:24px;bottom:20px;font-size:clamp(22p
 .ph3 figure{position:relative;margin:0;height:min(52vh,440px);overflow:hidden;border-radius:26px;background:var(--tile)}
 
 /* Price index */
-.qh{position:relative;min-height:100vh;min-height:100svh;text-align:center;padding-top:clamp(84px,13vh,130px)}
-.qh h1 b{display:block;font-size:clamp(84px,min(12vw,19vh),180px);font-weight:600;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums}
-.qh h1 span{display:block;font-size:clamp(20px,1.9vw,28px);font-weight:500;color:var(--soft);letter-spacing:-.015em;margin-top:10px;text-wrap:balance}
-.qhow{font-size:clamp(15px,1.25vw,18px);color:var(--dim);margin-top:8px}
+.qtop{position:relative;z-index:4;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:96px 48px}
+.qtop h1{font-size:clamp(36px,4.6vw,68px)}
 .qx{position:relative;height:230vh;height:230svh}
 .qx h2{font-size:clamp(34px,3.6vw,52px);max-width:6.5em}
-.qls{margin-top:26px;width:min(100%,360px)}
-.qls button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;width:100%;padding:6px 10px;border-radius:12px;text-align:left;font-size:15px;color:var(--soft);transition:color .25s,background-color .25s}
+.qls{margin-top:22px;width:min(100%,600px,56vw)}
+.qls button,.qhead{display:grid;grid-template-columns:62px minmax(0,1fr) 46px 66px 68px 56px;align-items:center;column-gap:10px;width:100%;padding:6px 10px;border-radius:12px;text-align:left;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;transition:color .25s,background-color .25s}
+.qhead{font-size:12px;color:var(--dim);padding-bottom:4px}
+.qls .mx{display:contents}
+.qls .mx span,.qls .pr,.qhead .pr{text-align:right;white-space:nowrap}
+.qls .pr{color:var(--text)}
+.qls .na,.qls .off{color:var(--dim)}
+.qls .nm i{margin-left:8px;font-style:normal;font-size:.85em;color:var(--dim)}
+#qkey{max-width:600px}
 .qls button:hover{color:var(--text)}
 .qls button[aria-pressed=true]{background:var(--tile2);color:var(--text)}
 .plate{display:inline-flex;align-items:center;justify-content:center;width:62px;height:26px;padding:4px 6px;border-radius:7px;background:#fff}
@@ -148,10 +153,10 @@ figcaption{position:absolute;z-index:1;left:24px;bottom:20px;font-size:clamp(22p
 .qtag.sel b{color:var(--em)}
 .lite .qtag:not(.sel){display:none}
 .qtag.ix b{font-weight:500;font-size:13px;color:var(--soft)}
-#flatsvg{display:block;width:100%;height:clamp(220px,34vh,330px);margin-top:40px;overflow:visible}
+#flatsvg{display:block;width:100%;height:clamp(240px,46vh,460px);margin-top:44px;overflow:visible}
 #flatsvg text{font:400 15px var(--sans);fill:var(--dim)}
 #flatsvg text.now{font-weight:600;fill:var(--text);transition:opacity .4s}
-#flatnote{margin-top:22px;font-size:15px}
+#flatnote{margin-top:22px;font-size:14px;text-align:center}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:clamp(40px,6vh,64px);text-align:left}
 .three li{padding:34px 30px 38px;border-radius:26px;background:var(--tile)}
 .three b{display:block;font-size:clamp(28px,2.6vw,38px);font-weight:600;letter-spacing:-.025em}
@@ -199,8 +204,24 @@ footer a{text-underline-offset:6px;text-decoration-color:var(--hair2)}footer a:h
   .door{padding-block:16px}
   .pin{padding-top:84px}
   .qls button{padding-block:3px}
+  .qx h2{font-size:34px}
+  .qls{margin-top:12px}
+}
+@media (min-width:861px) and (max-width:1180px){
+  .qls button,.qhead{grid-template-columns:0 minmax(0,1fr) 40px 58px 62px 52px;column-gap:8px;font-size:13px}
+  .qls .plate{visibility:hidden;width:0;padding:0}
 }
 @media (max-width:860px){
+  .qls{width:100%;margin-top:10px}
+  .qls button,.qhead{grid-template-columns:minmax(0,1fr) 34px 46px 64px 44px;column-gap:6px;padding:4px 6px;font-size:12px}
+  .qls .nm i{margin-left:5px}
+  .qls .plate,.qhead>span:first-child{display:none}
+  .qls .nm,.qhead>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .qhead{font-size:11px}
+  #qkey{font-size:11px;line-height:1.35}
+  .qx h2{font-size:30px;max-width:none}
+  .qx .in{justify-content:space-between;padding-block:0 14px}
+  .qls{margin-top:auto}
   header{grid-template-columns:auto 1fr}
   .end{display:none}
   .tabs{justify-self:end}

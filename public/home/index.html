@@ -119,25 +119,21 @@
 
 <!-- ═════════ QCI ═════════ -->
 <main class="view" id="view-qci" hidden>
+<section class="qtop wrap center" id="flat">
+  <h1 id="flathead" tabindex="-1">The index.</h1>
+  <p class="sub">Price adjusted for machine quality.</p>
+  <svg id="flatsvg" role="img" aria-label="The index level over time"></svg>
+  <p class="note" id="flatnote">&nbsp;</p>
+</section>
 <div data-stage id="qstage">
   <div class="over" aria-hidden="true"><div id="qtags"></div></div>
-  <section class="qh" id="qtop"><div class="wrap">
-    <h1 tabindex="-1"><b id="qnum">&nbsp;</b><span id="qlead">What quantum computing costs, adjusted for how good the machines are.</span></h1>
-    <p class="qhow" id="qhow">&nbsp;</p>
-    <p class="note" id="qnote">Provisional &middot; 23 Dec 2026</p>
-  </div></section>
   <section class="qx" id="qx"><div class="pin"><div class="wrap in">
     <h2 data-reveal>Compare machines.</h2>
     <div class="qls" id="qls" role="group" aria-label="Machines"></div>
+    <p class="note" id="qkey">Queue: wait time or jobs waiting, as each maker reports it. Accuracy: two-qubit gates.</p>
   </div></div></section>
 </div>
 <div class="solid">
-  <section class="block wrap center" id="flat" hidden>
-    <h2 id="flathead" data-reveal>The index since August.</h2>
-    <p class="sub" data-reveal>Price adjusted for machine quality.</p>
-    <svg id="flatsvg" role="img" aria-label="The index level over time"></svg>
-    <p class="note" id="flatnote"></p>
-  </section>
   <section class="block wrap center" id="method">
     <h2 data-reveal>How it works.</h2>
     <ol class="three">
