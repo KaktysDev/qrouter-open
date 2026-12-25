@@ -9,7 +9,8 @@ grant usage, select on all sequences in schema public to service_role;
 
 -- Signed-in and public reads, and the two inboxes updated with a session.
 -- api_keys keeps the column grant made earlier. A table a deployment does not
--- have is skipped.
+-- have is skipped, and so is one without row level security: a grant there
+-- would show every row.
 do $do$
 declare
   target text;
@@ -19,17 +20,17 @@ begin
     'experiment_runs','experiments','github_connections','job_attempts','job_events','jobs','ledger_entries',
     'organization_members','organizations','profiles','projects','provider_usage_reconciliation','qci_factors',
     'qci_index_points','qci_snapshots','quotes','user_reports','webhook_deliveries','webhook_endpoints'] loop
-    if to_regclass('public.' || target) is not null then
+    if exists (select 1 from pg_class where oid = to_regclass('public.' || target) and relrowsecurity) then
       execute format('grant select on table public.%I to authenticated', target);
     end if;
   end loop;
   foreach target in array array['qci_factors','qci_index_points','qci_snapshots'] loop
-    if to_regclass('public.' || target) is not null then
+    if exists (select 1 from pg_class where oid = to_regclass('public.' || target) and relrowsecurity) then
       execute format('grant select on table public.%I to anon', target);
     end if;
   end loop;
   foreach target in array array['contact_submissions','user_reports'] loop
-    if to_regclass('public.' || target) is not null then
+    if exists (select 1 from pg_class where oid = to_regclass('public.' || target) and relrowsecurity) then
       execute format('grant update on table public.%I to authenticated', target);
     end if;
   end loop;
