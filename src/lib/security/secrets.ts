@@ -10,6 +10,9 @@ export function timingSafeEqualStrings(a: string, b: string): boolean {
   return timingSafeEqual(digest(a), digest(b));
 }
 
+/** The value in .env.local.example. It is public, so it protects nothing. */
+const EXAMPLE_CRON_SECRET = "generate-another-long-random-string";
+
 /**
  * Shared bearer check for the cron/internal endpoints. Fails closed when
  * CRON_SECRET is unset or empty, so a misconfigured deploy locks the schedulers
@@ -17,6 +20,6 @@ export function timingSafeEqualStrings(a: string, b: string): boolean {
  */
 export function authorizeCronRequest(request: Request): boolean {
   const secret = process.env.CRON_SECRET ?? "";
-  if (!secret) return false;
+  if (!secret || secret === EXAMPLE_CRON_SECRET) return false;
   return timingSafeEqualStrings(request.headers.get("authorization") ?? "", `Bearer ${secret}`);
 }

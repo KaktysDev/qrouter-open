@@ -42,8 +42,11 @@ tables directly and add the storage for provider keys. Do not skip them.
 
 ## Sign-in and access
 
-Enable the Google or GitHub provider in Supabase Auth. The console is closed to
-anyone who is not on the list, so add your own address:
+Enable the Google or GitHub provider in Supabase Auth. Turn **off** the Email,
+phone and anonymous sign-ins, which the app does not use and which would let
+someone register an invited address before its owner does. Keep "Confirm email"
+and "Secure email change" on. The console is closed to anyone who is not on the
+list, so add your own address:
 
 ```sql
 insert into public.allowed_emails (email, added_by)

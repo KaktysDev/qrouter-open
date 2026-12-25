@@ -23,3 +23,14 @@ writes with the signed-in session.
 Adds encrypted storage for each workspace's own IonQ and IBM keys, the
 per-workspace switch for the deployment's hardware accounts, and the current
 machine list.
+
+## `20261225000000_close_unused_reads_and_takeover.sql`
+
+Stops visitors and signed-in users reading the machine and metrics tables the
+app only uses on the server, and stops an existing account from changing its
+email to an address on the admin, inbox or invite lists. Changes no rows.
+
+## `20261225000001_api_role_grants.sql`
+
+The table access newer Supabase projects no longer grant by themselves. It
+changes nothing on a project that already has it.

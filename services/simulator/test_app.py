@@ -115,6 +115,19 @@ class CompilerTest(unittest.TestCase):
         self.assertEqual(status.status_code, 200)
         self.assertEqual(status.json()["result"]["metadata"]["engine"], "Qiskit Aer")
 
+    def test_each_caller_can_have_its_own_token(self):
+        def status(token):
+            return self.client.get("/metrics", headers={"Authorization": f"Bearer {token}"}).status_code
+
+        with patch.object(worker, "EXTRA_TOKENS", ["second-caller-token", worker.EXAMPLE_TOKEN]):
+            self.assertEqual(status("test-worker-token"), 200)
+            self.assertEqual(status("second-caller-token"), 200)
+            self.assertEqual(status("some-other-token"), 401)
+            self.assertEqual(status(""), 401)
+            # The value from the example file is never accepted.
+            self.assertEqual(status(worker.EXAMPLE_TOKEN), 401)
+        self.assertEqual(status("second-caller-token"), 401)
+
     def test_reports_authenticated_capacity_metrics(self):
         response = self.client.get("/metrics", headers={"Authorization": "Bearer test-worker-token"})
         self.assertEqual(response.status_code, 200)

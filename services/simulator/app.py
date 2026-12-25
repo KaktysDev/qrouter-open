@@ -34,7 +34,12 @@ from source_guard import check_source
 LOG = logging.getLogger("qrouter.worker")
 
 
+# The values in the example files are public, so they protect nothing.
+EXAMPLE_TOKEN = "replace-with-at-least-32-random-bytes"
 TOKEN = os.environ.get("SIMULATOR_TOKEN", "")
+# More tokens, comma-separated, so that each caller can have its own and be cut
+# off without touching the others.
+EXTRA_TOKENS = [token.strip() for token in os.environ.get("SIMULATOR_EXTRA_TOKENS", "").split(",") if token.strip()]
 MAX_QUBITS = int(os.environ.get("MAX_QUBITS", "30"))
 MAX_SHOTS = int(os.environ.get("MAX_SHOTS", "1000000"))
 WORKERS = int(os.environ.get("WORKERS", "2"))
@@ -182,7 +187,9 @@ class IbmJobInput(BaseModel):
 
 
 def authorize(authorization: Optional[str] = Header(default=None)):
-    if not TOKEN or not authorization or not secrets.compare_digest(authorization, f"Bearer {TOKEN}"):
+    accepted = [token for token in [TOKEN, *EXTRA_TOKENS] if token and token != EXAMPLE_TOKEN]
+    given = (authorization or "").encode()
+    if not any(secrets.compare_digest(given, f"Bearer {token}".encode()) for token in accepted):
         raise HTTPException(status_code=401, detail="Invalid simulator token")
 
 
