@@ -4,6 +4,7 @@ const db = vi.hoisted(() => ({
   previous: [] as unknown[],
   written: [] as string[],
   runs: [] as Array<Record<string, unknown>>,
+  observations: [] as unknown[],
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -26,7 +27,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/crypto", () => ({ decryptSecret: () => { throw new Error("wrong secret"); } }));
 vi.mock("@/lib/qci/v2/collect", () => ({
-  collectDeviceObservations: async () => ({ observations: [], warnings: [], priceCardVersion: null }),
+  collectDeviceObservations: async () => ({ observations: db.observations, warnings: [], priceCardVersion: null }),
 }));
 vi.mock("@/lib/qci/v2/sources/factors", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/qci/v2/sources/factors")>()),
@@ -53,6 +54,7 @@ describe("a refresh that observes nothing", () => {
     db.previous = [{ index_date: "2026-12-25", level: yesterday.point.level, ledger: Object.fromEntries(yesterday.ledger) }];
     db.written = [];
     db.runs = [];
+    db.observations = [];
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -62,6 +64,13 @@ describe("a refresh that observes nothing", () => {
     expect(result.warnings).toContain("Stored key for ionq could not be read.");
     expect(db.written).toEqual([]);
     expect(db.runs).toEqual([expect.objectContaining({ wrote: false, reason: result.reason })]);
+  });
+
+  it("when forced without the stored keys, writes nothing even if a keyless source answered", async () => {
+    db.observations = [{ id: "keyless:one" }];
+    const result = await refreshIndex({ force: true, now });
+    expect(result).toMatchObject({ ok: true, wrote: false, reason: "stored provider keys could not be read" });
+    expect(db.written).toEqual([]);
   });
 
   it("when scheduled, still skips a day that already has a point", async () => {

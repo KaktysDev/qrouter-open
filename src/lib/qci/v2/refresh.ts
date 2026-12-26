@@ -158,13 +158,15 @@ export async function refreshIndex(
     // publish. Deliberately does NOT write a point: a day with zero information
     // should leave a gap in the series, not a fabricated value. A forced run can
     // overwrite today's published point, so for it a ledger alone is not enough.
-    if (collected.observations.length === 0 && (force || previousLedger.size === 0)) {
-      const reason =
-        Object.keys(keys).length > 0
+    // A forced run without the stored keys would replace a published point with
+    // a poorer one, however many keyless sources answered.
+    const blind = force && unreadableKeys.length > 0;
+    if (blind || (collected.observations.length === 0 && (force || previousLedger.size === 0))) {
+      const reason = blind
+        ? "stored provider keys could not be read"
+        : Object.keys(keys).length > 0
           ? "no provider returned a priced, live device"
-          : force && unreadableKeys.length > 0
-            ? "stored provider keys could not be read"
-            : "no enabled provider keys";
+          : "no enabled provider keys";
       const warnings = [...unreadableKeys, ...collected.warnings];
       await log({ ok: true, wrote: false, reason, warnings });
       return { ok: true, wrote: false, reason, indexDate, warnings };

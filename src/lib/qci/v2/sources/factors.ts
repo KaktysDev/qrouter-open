@@ -85,7 +85,8 @@ async function getJson<T>(url: string, init?: RequestInit & { timeoutMs?: number
       signal: controller.signal,
       headers: { Accept: "application/json", ...(init?.headers ?? {}) },
     });
-    if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
+    // The query can carry an API key, and this message reaches the logs.
+    if (!res.ok) throw new Error(`${url.split("?")[0]} → HTTP ${res.status}`);
     return (await res.json()) as T;
   } finally {
     clearTimeout(timer);
