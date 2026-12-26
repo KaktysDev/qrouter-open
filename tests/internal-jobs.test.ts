@@ -89,6 +89,13 @@ describe("internal jobs worker isolation", () => {
     }
   });
 
+  it("starts queued jobs before reporting a webhook failure", async () => {
+    queueOf("job-a");
+    processWebhookDeliveries.mockRejectedValue(new Error("claim failed"));
+    await expect(run()).rejects.toThrow("claim failed");
+    expect(dispatchJob).toHaveBeenCalledTimes(1);
+  });
+
   it("carries on with the queue when one dispatch throws", async () => {
     queueOf("job-a", "job-b", "job-c");
     dispatchJob

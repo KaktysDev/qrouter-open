@@ -58,7 +58,8 @@ export async function POST(request: Request) {
     });
     return { polled, webhookDeliveries: await processWebhookDeliveries(25) };
   })();
-  await atMost(QUICK_WORK_MS, quickWork);
+  // An error there is raised at the end: it must not stop queued jobs.
+  await atMost(QUICK_WORK_MS, quickWork.catch(() => {}));
 
   const started: Array<{ id: string; action: "dispatched" | "dispatch_failed" }> = [];
   while (started.length < MAX_STARTS && Date.now() - startedAt < (started.length ? CLAIM_WINDOW_MS : FIRST_CLAIM_WINDOW_MS)) {

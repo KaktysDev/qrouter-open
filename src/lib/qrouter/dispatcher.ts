@@ -462,9 +462,10 @@ export async function pollJob(admin: AdminClient, job: OrchestratedJob) {
     }
     const decodeMap = selectedBundleForBackend(job.route_decision.encoding, job.selected_backend_id)?.decode_map;
     const provider = await getProviderStatus(job.selected_backend_id, job.provider_job_id, { access, registers: decodeMap?.registers });
-    reported = true;
     const terminal = ["completed", "failed", "cancelled"].includes(provider.status);
     const normalizedResult = provider.status === "completed" ? normalizeProviderResult(job.selected_backend_id, provider.result, job.shots, decodeMap) : undefined;
+    // Past this point the run has a readable report, so it is never given up on.
+    reported = true;
     const { error: recordError } = await admin.from("job_attempts").update({
       status: provider.status,
       response: { ...(normalizedResult ?? provider.result ?? {}), billing: {

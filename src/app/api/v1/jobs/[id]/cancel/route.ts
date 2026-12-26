@@ -10,6 +10,9 @@ import { accessForJob } from "@/lib/qrouter/providerAccess";
 import { requireScope } from "@/lib/qrouter/scopes";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+/** What the customer cancelled must not be resubmitted elsewhere. */
+const NO_FAILOVER = { failover_enabled: false, timeout_failover_pending: false };
+
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const principal = await resolvePrincipal(request);
@@ -28,12 +31,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (error) throw error;
     if (!job) return NextResponse.json({ error: { type: "not_found", message: "Job not found." } }, { status: 404 });
     if (["completed", "failed", "cancelled"].includes(job.status)) return NextResponse.json({ error: { type: "not_cancellable", message: "This job is already terminal." } }, { status: 409 });
-    if (job.status === "cancellation_requested") return NextResponse.json(slimJobForOwner(job as Record<string, unknown>));
+    if (job.status === "cancellation_requested") {
+      // It may have been asked for by the deadline, which would fail over to another machine.
+      await admin.from("jobs").update(NO_FAILOVER).eq("id", id).eq("status", "cancellation_requested");
+      return NextResponse.json(slimJobForOwner(job as Record<string, unknown>));
+    }
     if (submissionInFlight(job)) return NextResponse.json({ error: { type: "conflict", message: SUBMITTING_MESSAGE } }, { status: 409 });
     if (["submitted", "processing"].includes(job.status) && job.provider_job_id) {
       // The deadline stays: the poller's timeout branch skips a job being
       // cancelled, and gives up on one the provider never confirms.
-      const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", timeout_failover_pending: false, updated_at: new Date().toISOString() }).eq("id", id).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
+      const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", ...NO_FAILOVER, updated_at: new Date().toISOString() }).eq("id", id).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
       if (updateError) throw updateError;
       if (!changed) return NextResponse.json({ error: { type: "conflict", message: "The job changed while cancellation was requested." } }, { status: 409 });
       try {

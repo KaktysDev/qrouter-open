@@ -71,6 +71,8 @@ describe("cancelling an execution", () => {
     expect(await cancelExecution(principal, "job-1")).toEqual({ id: "job-1", status: "cancellation_requested" });
     expect(state.rpcs).toEqual([]);
     expect(provider.cancel).not.toHaveBeenCalled();
+    // A cancellation the deadline started would otherwise fail over elsewhere.
+    expect(state.updates.map((update) => update.values)).toEqual([{ failover_enabled: false, timeout_failover_pending: false }]);
   });
 
   it("asks the provider to stop the job it actually holds", async () => {

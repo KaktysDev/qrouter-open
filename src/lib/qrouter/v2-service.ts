@@ -548,9 +548,13 @@ export async function cancelExecution(principal: Principal, executionId: string)
   if (!job) throw new V2ApiError(404, "execution_not_found", "Execution not found.");
   if (terminal.includes(job.status)) throw new V2ApiError(409, "not_cancellable", "Execution is already terminal.");
   // Already asked. Only the provider's confirmation may release the funds.
-  if (job.status === "cancellation_requested" && job.provider_job_id) return { id: job.id, status: "cancellation_requested" };
+  if (job.status === "cancellation_requested" && job.provider_job_id) {
+    // It may have been asked for by the deadline, which would fail over to another machine.
+    await admin.from("jobs").update({ failover_enabled: false, timeout_failover_pending: false }).eq("id", job.id).eq("status", "cancellation_requested");
+    return { id: job.id, status: "cancellation_requested" };
+  }
   if (["submitted", "processing"].includes(job.status) && job.provider_job_id) {
-    const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", timeout_failover_pending: false, updated_at: new Date().toISOString() }).eq("id", executionId).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
+    const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", failover_enabled: false, timeout_failover_pending: false, updated_at: new Date().toISOString() }).eq("id", executionId).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
     if (updateError) throw updateError;
     if (!changed) throw new V2ApiError(409, "execution_changed", "Execution changed while cancellation was requested.");
     await cancelProviderJob(job.selected_backend_id, job.provider_job_id, { access: await accessForJob(job as never, job.selected_backend_id, { alreadySubmitted: true }) });

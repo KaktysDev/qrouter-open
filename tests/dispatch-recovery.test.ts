@@ -122,6 +122,14 @@ describe("a run past its deadline", () => {
     expect(finalized().map((args) => args.p_status)).toEqual(["failed"]);
   });
 
+  it("is given up on when its report stays unreadable for a day", async () => {
+    provider.cancel.mockRejectedValue(new Error("done"));
+    provider.status.mockResolvedValue({ status: "completed", result: { counts: { x: 1 }, metadata: { key_encoding: "decimal" } } });
+    state.attempts = [attempt("processing")];
+    await pollJob(admin(), running(Date.now() - ABANDON_AFTER_DEADLINE_MS - 1_000));
+    expect(finalized().map((args) => args.p_status)).toEqual(["failed"]);
+  });
+
   it("is kept while the deadline has only just passed", async () => {
     provider.cancel.mockRejectedValue(new Error("busy"));
     provider.status.mockRejectedValue(new Error("busy"));

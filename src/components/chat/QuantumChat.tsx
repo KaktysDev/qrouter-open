@@ -256,7 +256,7 @@ function JobProposalCard({
   const [runMs, setRunMs] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   const [shots, setShots] = useState(proposal.shots ?? 1024);
-  const [target, setTarget] = useState(proposal.target ?? startTarget ?? "auto");
+  const [target, setTarget] = useState(proposal.target && proposal.target !== "auto" ? proposal.target : startTarget ?? "auto");
   const [routingMode, setRoutingMode] = useState(proposal.routing_mode ?? "balanced");
   const [updatingQuote, setUpdatingQuote] = useState(false);
   const circuitCache = useRef<{ circuit: string; format: "openqasm2" | "openqasm3" } | null>(null);
