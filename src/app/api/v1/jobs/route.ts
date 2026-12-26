@@ -15,6 +15,7 @@ import { normalizeProviderResult } from "@/lib/qrouter/results";
 import { assertTargetAllowed, backendsForPrincipal, requireScope } from "@/lib/qrouter/scopes";
 import { slimJobForClient, slimJobForList, slimJobForOwner } from "@/lib/qrouter/encoding";
 import { publicTranspilation } from "@/lib/qrouter/transpiler";
+import { startAfterResponse } from "@/lib/qrouter/kick";
 import { createJobSchema, invalidRequestMessage } from "@/lib/qrouter/validation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -176,6 +177,7 @@ export async function POST(request: Request) {
     }
     const { data: created, error } = await admin.from("jobs").select("*").eq("id", jobId).single();
     if (error) throw error;
+    startAfterResponse(principal.organizationId, { jobId });
     return NextResponse.json(slimJobForOwner({ ...created, quote } as Record<string, unknown>), { status: 202 });
   } catch (error) {
     return apiError(error);

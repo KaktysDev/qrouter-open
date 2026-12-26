@@ -550,7 +550,7 @@ export async function cancelExecution(principal: Principal, executionId: string)
   // Already asked. Only the provider's confirmation may release the funds.
   if (job.status === "cancellation_requested" && job.provider_job_id) return { id: job.id, status: "cancellation_requested" };
   if (["submitted", "processing"].includes(job.status) && job.provider_job_id) {
-    const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", execution_deadline_at: null, timeout_failover_pending: false, updated_at: new Date().toISOString() }).eq("id", executionId).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
+    const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", timeout_failover_pending: false, updated_at: new Date().toISOString() }).eq("id", executionId).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
     if (updateError) throw updateError;
     if (!changed) throw new V2ApiError(409, "execution_changed", "Execution changed while cancellation was requested.");
     await cancelProviderJob(job.selected_backend_id, job.provider_job_id, { access: await accessForJob(job as never, job.selected_backend_id, { alreadySubmitted: true }) });

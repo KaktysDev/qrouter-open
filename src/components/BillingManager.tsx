@@ -112,7 +112,8 @@ export default function BillingManager({
   const router = useRouter();
   const [status, setStatus] = useState<BillingStatus>({
     billingComplete,
-    stripeConfigured: true,
+    // Known at build time, so purchase controls that cannot work never flash up.
+    stripeConfigured: Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY),
     card: null,
     available: balance,
     reserved: 0,
@@ -218,113 +219,116 @@ export default function BillingManager({
     }
   }
 
+  // The demo workspace simulates purchases, so it keeps the controls.
+  const unavailable = !status.stripeConfigured && !status.demo;
+
   return (
     <div className="console-grid billing-grid">
-      <section className="console-panel balance-panel">
+      <section className="console-panel balance-panel" style={unavailable ? { gridColumn: "1 / -1" } : undefined}>
         <p className="qr-eyebrow">Available balance</p>
         <strong>${status.available.toFixed(2)}</strong>
         {status.reserved > 0 && <span>${status.reserved.toFixed(2)} reserved</span>}
+        {unavailable && <span>Buying credits is not available yet.</span>}
       </section>
 
-      <section className="console-panel add-credit">
-        <div className="panel-title">
-          <Plus size={16} />
-          <h2>Add credits</h2>
-        </div>
-        <div className="amount-options">
-          {AMOUNTS.map((value) => (
-            <button className={amount === value ? "active" : ""} onClick={() => setAmount(value)} key={value}>
-              ${value}
+      {!unavailable && (
+        <>
+          <section className="console-panel add-credit">
+            <div className="panel-title">
+              <Plus size={16} />
+              <h2>Add credits</h2>
+            </div>
+            <div className="amount-options">
+              {AMOUNTS.map((value) => (
+                <button className={amount === value ? "active" : ""} onClick={() => setAmount(value)} key={value}>
+                  ${value}
+                </button>
+              ))}
+            </div>
+            <button className="console-primary full" disabled={busy || !status.billingComplete} onClick={purchase}>
+              {busy ? <Loader2 className="spin" size={16} /> : <CreditCard size={15} />} Purchase ${amount}
             </button>
-          ))}
-        </div>
-        <button className="console-primary full" disabled={busy || !status.billingComplete} onClick={purchase}>
-          {busy ? <Loader2 className="spin" size={16} /> : <CreditCard size={15} />} Purchase ${amount}
-        </button>
-        {/* The terms still have to be linked at the point of purchase — they
-            just do not need three lines of preamble to get there. */}
-        <p className="billing-fineprint">
-          By purchasing you accept the{" "}
-          <a href="/terms#credits" className="underline underline-offset-2">
-            credit terms
-          </a>{" "}
-          and{" "}
-          <a href="/terms#refunds" className="underline underline-offset-2">
-            refund policy
-          </a>
-          .
-        </p>
-        {!status.billingComplete && (
-          <p className="form-error">
-            <AlertCircle size={12} /> Add a payment method before buying credits.
-          </p>
-        )}
-        {message && <p className="form-message">{message}</p>}
-        {error && <p className="form-error">{error}</p>}
-      </section>
-
-      <section className="console-panel billing-connection">
-        <div className="panel-title">
-          <CreditCard size={16} />
-          <h2>Payment method</h2>
-        </div>
-        <div className="connection-state">
-          <i className={status.billingComplete ? "connected" : ""} />
-          <span>
-            <b>
-              {status.card
-                ? `${status.card.brand.toUpperCase()} ···· ${status.card.last4}`
-                : status.billingComplete
-                  ? "Card on file"
-                  : "No payment method"}
-            </b>
-            <small>
-              {status.card
-                ? `Expires ${String(status.card.expMonth).padStart(2, "0")}/${String(status.card.expYear).slice(-2)}`
-                : status.billingComplete
-                  ? ""
-                  : "Add a card to buy credits"}
-            </small>
-          </span>
-        </div>
-
-        {clientSecret && stripePromise ? (
-          <Elements
-            stripe={stripePromise}
-            options={{
-              clientSecret,
-              appearance: {
-                theme: dark ? "night" : "stripe",
-                variables: {
-                  colorPrimary: dark ? "#ffffff" : "#0a0a0a",
-                  colorBackground: dark ? "#0a0a0a" : "#ffffff",
-                  colorText: dark ? "#ededed" : "#0a0a0a",
-                  borderRadius: "6px",
-                },
-              },
-            }}
-          >
-            <CardForm onSaved={onCardSaved} />
-          </Elements>
-        ) : (
-          <div className="billing-connection-actions">
-            <button className="console-secondary" onClick={startCardSetup} disabled={busy}>
-              {busy ? <Loader2 className="spin" size={14} /> : <CreditCard size={14} />}
-              {status.billingComplete ? "Replace card" : "Add payment method"}
-            </button>
-            {status.billingComplete && (
-              <button className="console-danger" onClick={disconnect} disabled={busy}>
-                <Unplug size={14} /> Remove
-              </button>
+            {/* The terms still have to be linked at the point of purchase — they
+                just do not need three lines of preamble to get there. */}
+            <p className="billing-fineprint">
+              By purchasing you accept the{" "}
+              <a href="/terms#credits" className="underline underline-offset-2">
+                credit terms
+              </a>{" "}
+              and{" "}
+              <a href="/terms#refunds" className="underline underline-offset-2">
+                refund policy
+              </a>
+              .
+            </p>
+            {!status.billingComplete && (
+              <p className="form-error">
+                <AlertCircle size={12} /> Add a payment method before buying credits.
+              </p>
             )}
-          </div>
-        )}
-        {!status.stripeConfigured && !status.demo && (
-          <p className="form-error">
-            <AlertCircle size={12} /> Stripe is not configured on this deployment.
-          </p>
-        )}
-      </section>
+            {message && <p className="form-message">{message}</p>}
+            {error && <p className="form-error">{error}</p>}
+          </section>
+
+          <section className="console-panel billing-connection">
+            <div className="panel-title">
+              <CreditCard size={16} />
+              <h2>Payment method</h2>
+            </div>
+            <div className="connection-state">
+              <i className={status.billingComplete ? "connected" : ""} />
+              <span>
+                <b>
+                  {status.card
+                    ? `${status.card.brand.toUpperCase()} ···· ${status.card.last4}`
+                    : status.billingComplete
+                      ? "Card on file"
+                      : "No payment method"}
+                </b>
+                <small>
+                  {status.card
+                    ? `Expires ${String(status.card.expMonth).padStart(2, "0")}/${String(status.card.expYear).slice(-2)}`
+                    : status.billingComplete
+                      ? ""
+                      : "Add a card to buy credits"}
+                </small>
+              </span>
+            </div>
+
+            {clientSecret && stripePromise ? (
+              <Elements
+                stripe={stripePromise}
+                options={{
+                  clientSecret,
+                  appearance: {
+                    theme: dark ? "night" : "stripe",
+                    variables: {
+                      colorPrimary: dark ? "#ffffff" : "#0a0a0a",
+                      colorBackground: dark ? "#0a0a0a" : "#ffffff",
+                      colorText: dark ? "#ededed" : "#0a0a0a",
+                      borderRadius: "6px",
+                    },
+                  },
+                }}
+              >
+                <CardForm onSaved={onCardSaved} />
+              </Elements>
+            ) : (
+              <div className="billing-connection-actions">
+                <button className="console-secondary" onClick={startCardSetup} disabled={busy}>
+                  {busy ? <Loader2 className="spin" size={14} /> : <CreditCard size={14} />}
+                  {status.billingComplete ? "Replace card" : "Add payment method"}
+                </button>
+                {status.billingComplete && (
+                  <button className="console-danger" onClick={disconnect} disabled={busy}>
+                    <Unplug size={14} /> Remove
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        </>
+      )}
 
       <section className="console-panel billing-history">
         <div className="panel-title">

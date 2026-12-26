@@ -4,12 +4,15 @@ import { apiError } from "@/lib/qrouter/http";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { workspaceCustomerId } from "../_lib/customer";
+import { billingUnavailable } from "../_lib/unavailable";
 
 export async function POST(request: Request) {
   try {
     const principal = await resolvePrincipal(request);
     await requireWorkspaceRole(principal, BILLING_ROLES);
     if (principal.demo) return NextResponse.json({ demo: true });
+    const unavailable = billingUnavailable();
+    if (unavailable) return unavailable;
     const admin = createAdminClient();
     const { data: org, error } = await admin.from("organizations").select("name,stripe_customer_id").eq("id", principal.organizationId).single();
     if (error) throw error;

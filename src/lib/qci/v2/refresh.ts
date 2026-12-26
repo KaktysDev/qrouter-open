@@ -70,7 +70,8 @@ interface PointRow {
  * `force` re-runs a day that already has a point, overwriting it — the unique
  * index on index_date makes that an upsert rather than a duplicate. Without
  * force, an existing point for today short-circuits, so the cron firing twice
- * cannot produce two points for one day.
+ * cannot produce two points for one day. A forced run that observes nothing
+ * writes nothing, so it cannot replace a published point with an empty one.
  */
 export async function refreshIndex(
   opts: { force?: boolean; now?: Date } = {},
@@ -155,12 +156,15 @@ export async function refreshIndex(
 
     // No live device data AND no ledger to advance → nothing meaningful to
     // publish. Deliberately does NOT write a point: a day with zero information
-    // should leave a gap in the series, not a fabricated value.
-    if (collected.observations.length === 0 && previousLedger.size === 0) {
+    // should leave a gap in the series, not a fabricated value. A forced run can
+    // overwrite today's published point, so for it a ledger alone is not enough.
+    if (collected.observations.length === 0 && (force || previousLedger.size === 0)) {
       const reason =
-        Object.keys(keys).length === 0
-          ? "no enabled provider keys"
-          : "no provider returned a priced, live device";
+        Object.keys(keys).length > 0
+          ? "no provider returned a priced, live device"
+          : force && unreadableKeys.length > 0
+            ? "stored provider keys could not be read"
+            : "no enabled provider keys";
       const warnings = [...unreadableKeys, ...collected.warnings];
       await log({ ok: true, wrote: false, reason, warnings });
       return { ok: true, wrote: false, reason, indexDate, warnings };

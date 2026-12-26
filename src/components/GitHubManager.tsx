@@ -22,13 +22,13 @@ import {
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
   Trash2,
   Unplug,
 } from "lucide-react";
 import nextDynamic from "next/dynamic";
 import { fetchJsonWithRetry } from "@/lib/client/fetch-json";
 import type { QRouterProject, RepositoryInspection } from "@/lib/qrouter/repositories";
+import { repositoryHint } from "./repositoryChoices";
 
 const MagnetField = nextDynamic(() => import("@/components/routing/MagnetField"), { ssr: false });
 
@@ -58,19 +58,6 @@ interface ApiErrorPayload {
 function apiErrorMessage(data: unknown, fallback: string): string {
   const payload = data as ApiErrorPayload | null;
   return payload?.error?.message ?? fallback;
-}
-
-function hint(message: string): string {
-  if (/load failed|failed to fetch|fetch failed|network(?: request)? failed/i.test(message)) {
-    return "QRouter could not reach the repository import service. Please try again.";
-  }
-  if (/rate limit/i.test(message)) {
-    return `${message} Connect GitHub to use your installation's higher API limit.`;
-  }
-  if (/not found/i.test(message)) {
-    return `${message} Check the name, or connect GitHub before scanning a private repository.`;
-  }
-  return message;
 }
 
 export default function GitHubManager() {
@@ -118,7 +105,7 @@ export default function GitHubManager() {
     let active = true;
     Promise.all([loadProjects(), loadGithub(), loadRepos()])
       .catch((value) => {
-        if (active) setError(value instanceof Error ? hint(value.message) : "Could not load repositories.");
+        if (active) setError(value instanceof Error ? repositoryHint(value.message, false) : "Could not load repositories.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -129,9 +116,9 @@ export default function GitHubManager() {
       setNotice("GitHub connected. Your selected repositories are ready to use in QRouter.");
     }
     if (params.get("error") === "github_app_not_configured") {
-      setError("The GitHub App still needs to be configured on this QRouter deployment.");
+      setError("Connecting GitHub is not available yet.");
     } else if (params.get("error") === "github_connection_failed") {
-      setError("GitHub could not be connected. Try again or review the GitHub App setup.");
+      setError("GitHub could not be connected. Please try again.");
     }
 
     return () => {
@@ -140,6 +127,9 @@ export default function GitHubManager() {
   }, [loadGithub, loadProjects, loadRepos]);
 
   const connected = Boolean(github?.connected || repoSource === "token" || (repoSource === "app" && repos.length > 0));
+  /** False only once we know there is no GitHub App, so no button could work. */
+  const canConnect = github?.configured !== false;
+  const publicOnly = !connected && !canConnect;
   const query = repository.trim().toLowerCase();
   const filteredRepos = useMemo(() => {
     if (!query || /^https?:\/\//.test(query)) return repos;
@@ -227,7 +217,7 @@ export default function GitHubManager() {
         setError(`No .qasm quantum tasks were found in ${next.repository.fullName}.`);
       }
     } catch (value) {
-      setError(value instanceof Error ? hint(value.message) : "Repository scan failed.");
+      setError(value instanceof Error ? repositoryHint(value.message, connected || canConnect) : "Repository scan failed.");
     } finally {
       setBusy(null);
     }
@@ -269,7 +259,7 @@ export default function GitHubManager() {
         ...current.filter((item) => item.id !== project.id && item.repository !== project.repository),
       ]);
     } catch (value) {
-      setError(value instanceof Error ? hint(value.message) : "Project import failed.");
+      setError(value instanceof Error ? repositoryHint(value.message, connected || canConnect) : "Project import failed.");
     } finally {
       setBusy(null);
     }
@@ -296,32 +286,28 @@ export default function GitHubManager() {
       <MagnetField />
       <div className="repo-stage-content">
 
-        <section className={`repo-connect-card ${connected ? "connected" : ""}`}>
-          <div className="repo-connect-icon">{connected ? <Check size={20} /> : <GitBranch size={20} />}</div>
-          <div className="repo-connect-copy">
-            <b>{connected ? accountLabel : "Connect your GitHub account"}</b>
-            <span>
-              {connected
-                ? `${repos.length} repos available · private repository access enabled`
-                : "Choose exactly which repositories QRouter can read. You can revoke access at any time."}
-            </span>
-          </div>
-          {connected ? (
-            <button className="repo-disconnect" onClick={disconnectGithub} disabled={busy === "disconnect"}>
-              {busy === "disconnect" ? <Loader2 className="spin" size={14} /> : <Unplug size={14} />}
-              Disconnect
-            </button>
-          ) : (
-            <a className="console-primary repo-connect-button" href="/api/integrations/github/connect">
-              <GitBranch size={15} /> Connect GitHub
-            </a>
-          )}
-        </section>
-
-        {!connected && github && !github.configured && (
-          <p className="repo-setup-note">
-            <ShieldCheck size={13} /> This deployment still needs GitHub App credentials.
-          </p>
+        {github && !publicOnly && (
+          <section className={`repo-connect-card ${connected ? "connected" : ""}`}>
+            <div className="repo-connect-icon">{connected ? <Check size={20} /> : <GitBranch size={20} />}</div>
+            <div className="repo-connect-copy">
+              <b>{connected ? accountLabel : "Connect your GitHub account"}</b>
+              <span>
+                {connected
+                  ? `${repos.length} repos available · private repository access enabled`
+                  : "Choose exactly which repositories QRouter can read. You can revoke access at any time."}
+              </span>
+            </div>
+            {connected ? (
+              <button className="repo-disconnect" onClick={disconnectGithub} disabled={busy === "disconnect"}>
+                {busy === "disconnect" ? <Loader2 className="spin" size={14} /> : <Unplug size={14} />}
+                Disconnect
+              </button>
+            ) : (
+              <a className="console-primary repo-connect-button" href="/api/integrations/github/connect">
+                <GitBranch size={15} /> Connect GitHub
+              </a>
+            )}
+          </section>
         )}
 
         {(error || notice) && (
@@ -335,7 +321,7 @@ export default function GitHubManager() {
             <Search size={16} />
             <div>
               <h2>Find a quantum task</h2>
-              <small>{connected ? "Search your GitHub repos or paste any URL" : "Public GitHub URLs work without a connection"}</small>
+              {!publicOnly && <small>{connected ? "Search your GitHub repos or paste any URL" : "Public GitHub URLs work without a connection"}</small>}
             </div>
             {connected && (
               <button className="terminal-icon-button" onClick={() => loadRepos(true)} disabled={busy === "repos"} title="Refresh repositories">
@@ -349,7 +335,7 @@ export default function GitHubManager() {
               <Search size={17} />
               <input
                 value={repository}
-                placeholder={PLACEHOLDER_REPOSITORY}
+                placeholder={publicOnly ? "Paste a public GitHub URL" : PLACEHOLDER_REPOSITORY}
                 aria-label="Repository name or GitHub URL"
                 spellCheck={false}
                 onChange={(event) => {
@@ -464,7 +450,7 @@ export default function GitHubManager() {
                   <span className="repo-ready-name"><b>{project.repository}</b><small>{project.circuit_path}</small></span>
                   <span className="repo-ready-branch"><GitBranch size={12} /> {project.production_branch}</span>
                   <span className="repo-ready-actions">
-                    <Link href="/dashboard/github/deploy">Deploy <ArrowRight size={12} /></Link>
+                    <Link href={`/dashboard/github/deploy?project=${project.id}`}>Deploy <ArrowRight size={12} /></Link>
                     <a href={project.repository_url} target="_blank" rel="noreferrer" title="Open repository"><ArrowUpRight size={13} /></a>
                     <button onClick={() => remove(project.id)} title="Remove project"><Trash2 size={13} /></button>
                   </span>

@@ -2,17 +2,22 @@
 // Rendered by the /dashboard/deploy route.
 
 import QuantumChat from "@/components/chat/QuantumChat";
+import { isAssistantConfigured } from "@/lib/ai/assistant";
 import { resolvePrincipal } from "@/lib/qrouter/auth";
 import { backendsForRequest } from "@/lib/qrouter/providerAccess";
 import { loadPublicRoutingContext } from "@/lib/qrouter/routingContext";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isStripeConfigured } from "@/lib/stripe";
 
 export default async function AssistantPage({
   routeProvider = null,
+  startTarget,
 }: {
   /** Provider the user pressed on the routing tab, already validated. */
   routeProvider?: string | null;
+  /** Machine the user pressed "Run a circuit" on, already validated. */
+  startTarget?: string;
 }) {
   let balance: number | null = 10;
 
@@ -42,7 +47,7 @@ export default async function AssistantPage({
 
   return (
     <div className="console-page qc-page">
-      <QuantumChat balance={balance} routeProvider={routeProvider} lockedMachines={await lockedMachines()} />
+      <QuantumChat balance={balance} routeProvider={routeProvider} lockedMachines={await lockedMachines()} assistant={isAssistantConfigured()} canBuy={isStripeConfigured() || !isSupabaseConfigured()} startTarget={startTarget} />
     </div>
   );
 }

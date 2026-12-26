@@ -31,9 +31,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (job.status === "cancellation_requested") return NextResponse.json(slimJobForOwner(job as Record<string, unknown>));
     if (submissionInFlight(job)) return NextResponse.json({ error: { type: "conflict", message: SUBMITTING_MESSAGE } }, { status: 409 });
     if (["submitted", "processing"].includes(job.status) && job.provider_job_id) {
-      // Clearing the deadline keeps the poller's timeout-failover branch from
-      // resurrecting a job the user explicitly cancelled.
-      const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", timeout_failover_pending: false, execution_deadline_at: null, updated_at: new Date().toISOString() }).eq("id", id).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
+      // The deadline stays: the poller's timeout branch skips a job being
+      // cancelled, and gives up on one the provider never confirms.
+      const { data: changed, error: updateError } = await admin.from("jobs").update({ status: "cancellation_requested", timeout_failover_pending: false, updated_at: new Date().toISOString() }).eq("id", id).eq("status", job.status).eq("provider_job_id", job.provider_job_id).select("id").maybeSingle();
       if (updateError) throw updateError;
       if (!changed) return NextResponse.json({ error: { type: "conflict", message: "The job changed while cancellation was requested." } }, { status: 409 });
       try {

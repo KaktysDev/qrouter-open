@@ -157,14 +157,12 @@ export async function getQciView(days = 365): Promise<QciView> {
       // Distinguish "table not created yet" from a real failure — the former is
       // the expected state before the migration is applied.
       const missing = /relation .* does not exist|schema cache/i.test(readError.message);
-      return empty(
-        missing
-          ? "The QCI v2 tables do not exist yet. Apply supabase/qci-v2.sql."
-          : `Could not read the index: ${readError.message}`,
-      );
+      if (missing) return empty("The QCI v2 tables do not exist yet. Apply supabase/qci-v2.sql.");
+      console.error("Could not read the index", readError);
+      return empty("The index could not be read just now.");
     }
     if (!data || data.length === 0) {
-      return empty("No index points recorded yet. Run a refresh to compute the first one.");
+      return empty("Nothing has been published yet.");
     }
 
     const rows = (data as unknown as PointRow[]).slice().reverse();
@@ -325,7 +323,7 @@ export async function getPublicQci(days = 365): Promise<PublicQci> {
     if (!latest) {
       return rememberPublicQci(
         window,
-        emptyPublic("No index points recorded yet. Run a refresh to compute the first one."),
+        emptyPublic("Nothing has been published yet."),
       );
     }
 

@@ -16,7 +16,7 @@ export function describeProviderPricing(backend: Backend, asOf: number) {
   return {
     known: valid, label: valid
       ? `$${rate.usdPerTask.toFixed(3)} / task + $${rate.usdPerShot.toFixed(6)} / shot`
-      : "Native rate expired or invalid",
+      : "Price out of date",
     estimate: valid ? rate.usdPerTask + rate.usdPerShot * 1024 : null,
     reason: valid ? "Provider estimate only; software fees and retry reservations are additional." : "A fresh valid rate is required before paid routing.",
     source: rate.source, observedAt: rate.observedAt, validUntil: rate.validUntil, channel: rate.channel,
@@ -25,6 +25,6 @@ export function describeProviderPricing(backend: Backend, asOf: number) {
 
 export function pricingDate(value: string | null) {
   if (!value || !Number.isFinite(Date.parse(value))) return "Unknown";
-  if (Date.parse(value) >= Date.parse("9999-01-01T00:00:00Z")) return "Standing tariff";
+  if (Date.parse(value) >= Date.parse("9999-01-01T00:00:00Z")) return "No end date";
   return new Date(value).toISOString().slice(0, 10);
 }

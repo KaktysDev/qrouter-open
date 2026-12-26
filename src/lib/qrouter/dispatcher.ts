@@ -54,6 +54,12 @@ export type JobAttempt = { attempt: number; backend_id: string; provider_job_id:
 
 /** Times an attempt that never reported back may be picked up again before the job fails. */
 export const MAX_DISPATCH_RESUMES = 2;
+/** How long past its deadline a run that will neither stop nor report is followed. */
+export const ABANDON_AFTER_DEADLINE_MS = 24 * 60 * 60 * 1000;
+
+const leaseFromNow = () => new Date(Date.now() + JOB_LEASE_SECONDS * 1000).toISOString();
+const abandoned = (job: OrchestratedJob) => Boolean(job.execution_deadline_at) && Date.now() > new Date(job.execution_deadline_at!).getTime() + ABANDON_AFTER_DEADLINE_MS;
+const ABANDONED_MESSAGE = "The run passed its deadline and the provider did not stop or report it. Check it in your provider's console.";
 
 function usageOf(attempts: JobAttempt[]) {
   return attempts.map((attempt) => {
@@ -256,11 +262,43 @@ export async function cancelUnsubmittedJob(admin: AdminClient, jobId: string, or
   return changed ? "cancelled" : "changed";
 }
 
+/**
+ * A process can die after a submission was recorded but before the job was
+ * updated or settled. That run happened, so it is carried on from the record:
+ * repeating it could pay twice, and failing it would discard the result.
+ */
+async function adoptSubmission(admin: AdminClient, job: OrchestratedJob, attempt: JobAttempt) {
+  const response = { ...(attempt.response ?? {}) } as Record<string, unknown>;
+  delete response.billing;
+  const result = Object.keys(response).length ? response : null;
+  const completed = attempt.status === "completed";
+  const now = new Date().toISOString();
+  const { data: changed, error } = await admin.from("jobs").update({
+    status: completed ? "dispatching" : attempt.status,
+    selected_backend_id: attempt.backend_id,
+    provider_job_id: attempt.provider_job_id,
+    result,
+    error: null,
+    lease_expires_at: completed ? leaseFromNow() : null,
+    execution_deadline_at: new Date(Date.now() + job.execution_timeout_seconds * 1000).toISOString(),
+    started_at: now,
+    updated_at: now,
+  }).eq("id", job.id).eq("status", "dispatching").select("id").maybeSingle();
+  if (error) throw error;
+  if (!changed || !completed) return;
+  await finishJob(admin, { ...job, status: "dispatching" }, "completed", { result: result ?? undefined });
+  if (result) await storeArtifact({ jobId: job.id, organizationId: job.organization_id, kind: "result", content: JSON.stringify(result) }).catch((artifactError) => {
+    console.error(`Failed to store result artifact for ${job.id}`, artifactError);
+  });
+}
+
 export async function dispatchJob(admin: AdminClient, job: OrchestratedJob) {
   const { data, error } = await admin.from("job_attempts").select("attempt,backend_id,provider_job_id,status,request,response").eq("job_id", job.id).order("attempt");
   if (error) throw error;
   const attempts = (data ?? []) as JobAttempt[];
-  const unfinished = attempts.at(-1)?.status === "dispatching" ? attempts.at(-1)! : null;
+  const last = attempts.at(-1);
+  if (last && ["completed", "submitted", "processing"].includes(last.status)) return adoptSubmission(admin, job, last);
+  const unfinished = last?.status === "dispatching" ? last : null;
   const candidate = unfinished
     ? job.route_decision.candidates.find((item) => item.backend.id === unfinished.backend_id) ?? null
     : nextAttemptCandidate({
@@ -312,6 +350,7 @@ export async function dispatchJob(admin: AdminClient, job: OrchestratedJob) {
   }
 
   let submissionStarted = false;
+  let recorded = false;
   try {
     const plan = await executionPlanFor(admin, job, candidate.backend.id);
     if (totalPrice(plan.analysis, job.route_decision.providerBudget ?? price.cost, candidate.backend) > (job.route_decision.reservedTotal ?? job.route_decision.acceptedBudget ?? 0) + 1e-6) throw new Error("Compiled attempt exceeds the accepted total budget.");
@@ -342,12 +381,13 @@ export async function dispatchJob(admin: AdminClient, job: OrchestratedJob) {
     const status = submission.status === "completed" ? "completed" : "submitted";
     const now = new Date().toISOString();
     const normalizedResult = submission.result ? normalizeProviderResult(candidate.backend.id, submission.result, job.shots, plan.decodeMap) : undefined;
-    await admin.from("job_attempts").update({
+    const { error: recordError } = await admin.from("job_attempts").update({
       provider_job_id: submission.providerJobId,
       status,
       response: { ...(normalizedResult ?? {}), billing: { status: candidate.backend.provider === "qci" ? "internal-tariff" : "estimated", estimated: price.cost, ...(candidate.backend.provider === "qci" ? { actual: price.cost } : {}), ambiguous: false } },
       finished_at: status === "completed" ? now : null,
     }).eq("job_id", job.id).eq("attempt", attemptNumber);
+    recorded = !recordError;
 
     const { data: changed, error: updateError } = await admin.from("jobs").update({
       status: status === "completed" ? "dispatching" : status,
@@ -355,7 +395,9 @@ export async function dispatchJob(admin: AdminClient, job: OrchestratedJob) {
       provider_job_id: submission.providerJobId,
       result: normalizedResult ?? null,
       error: null,
-      lease_expires_at: null,
+      // A finished run keeps its lease until it is settled, so a process that
+      // dies here is picked up again.
+      lease_expires_at: status === "completed" ? leaseFromNow() : null,
       execution_deadline_at: new Date(Date.now() + job.execution_timeout_seconds * 1000).toISOString(),
       timeout_failover_pending: false,
       started_at: now,
@@ -377,6 +419,9 @@ export async function dispatchJob(admin: AdminClient, job: OrchestratedJob) {
       });
     }
   } catch (executionError) {
+    // The run is on record, so it happened. Leave the lease to lapse; the next
+    // pickup carries it on.
+    if (recorded) throw executionError;
     const message = orchestrationError(executionError, "Provider submission failed.");
     const now = new Date().toISOString();
     const billing: BillingEvidence = submissionStarted
@@ -389,6 +434,7 @@ export async function dispatchJob(admin: AdminClient, job: OrchestratedJob) {
 
 export async function pollJob(admin: AdminClient, job: OrchestratedJob) {
   if (!job.provider_job_id) return;
+  let reported = false;
   try {
     let access;
     try {
@@ -399,17 +445,27 @@ export async function pollJob(admin: AdminClient, job: OrchestratedJob) {
       await finishJob(admin, job, "failed", { error: `${(accessError as Error).message} Check the run in your provider's console.` });
       return;
     }
+    let stopped = false;
     if (job.status !== "cancellation_requested" && job.execution_deadline_at && new Date(job.execution_deadline_at).getTime() <= Date.now() && !job.timeout_failover_pending) {
-      await cancelProviderJob(job.selected_backend_id, job.provider_job_id, { access });
+      try {
+        await cancelProviderJob(job.selected_backend_id, job.provider_job_id, { access });
+        stopped = true;
+      } catch (cancelError) {
+        // Keep reading: it may still finish, and that result belongs to the customer.
+        console.error(`The provider would not stop job ${job.id} at its deadline`, cancelError);
+      }
+    }
+    if (stopped) {
       const { data: changed } = await admin.from("jobs").update({ status: "cancellation_requested", timeout_failover_pending: true, lease_expires_at: null, error: { message: "Execution deadline exceeded; provider cancellation requested." }, updated_at: new Date().toISOString() }).eq("id", job.id).eq("status", job.status).select("id").maybeSingle();
       if (changed) await admin.from("job_events").insert({ job_id: job.id, type: "job.timeout", from_status: job.status, to_status: "cancellation_requested", payload: { backendId: job.selected_backend_id, deadline: job.execution_deadline_at } });
       return;
     }
     const decodeMap = selectedBundleForBackend(job.route_decision.encoding, job.selected_backend_id)?.decode_map;
     const provider = await getProviderStatus(job.selected_backend_id, job.provider_job_id, { access, registers: decodeMap?.registers });
+    reported = true;
     const terminal = ["completed", "failed", "cancelled"].includes(provider.status);
     const normalizedResult = provider.status === "completed" ? normalizeProviderResult(job.selected_backend_id, provider.result, job.shots, decodeMap) : undefined;
-    await admin.from("job_attempts").update({
+    const { error: recordError } = await admin.from("job_attempts").update({
       status: provider.status,
       response: { ...(normalizedResult ?? provider.result ?? {}), billing: {
         status: provider.actualProviderCost != null && Number.isFinite(provider.actualProviderCost) && provider.actualProviderCost >= 0 ? "confirmed" : job.route_decision.candidates.find((c) => c.backend.id === job.selected_backend_id)?.backend.provider === "qci" ? "internal-tariff" : "estimated",
@@ -420,6 +476,12 @@ export async function pollJob(admin: AdminClient, job: OrchestratedJob) {
       error: provider.error ? { message: provider.error } : null,
       finished_at: terminal ? new Date().toISOString() : null,
     }).eq("job_id", job.id).eq("provider_job_id", job.provider_job_id);
+    // A retry must never be scheduled while the old run still reads as active.
+    if (recordError) throw recordError;
+    if (!terminal && abandoned(job)) {
+      await finishJob(admin, job, "failed", { error: ABANDONED_MESSAGE });
+      return;
+    }
 
     if (provider.status === "completed") {
       await finishJob(admin, job, "completed", { result: normalizedResult, actualProviderCost: provider.actualProviderCost });
@@ -446,6 +508,11 @@ export async function pollJob(admin: AdminClient, job: OrchestratedJob) {
     if (changed && provider.status !== job.status) await admin.from("job_events").insert({ job_id: job.id, type: `job.${provider.status}`, from_status: job.status, to_status: provider.status });
   } catch (pollError) {
     console.error(`Failed to poll job ${job.id}`, pollError);
+    // A report that then failed to save is retried, never thrown away.
+    if (!reported && abandoned(job)) {
+      await finishJob(admin, job, "failed", { error: ABANDONED_MESSAGE });
+      return;
+    }
     await admin.from("jobs").update({ lease_expires_at: null, updated_at: new Date().toISOString() }).eq("id", job.id).eq("status", job.status);
   }
 }

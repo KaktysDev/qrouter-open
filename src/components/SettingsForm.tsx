@@ -6,6 +6,7 @@ import { useState } from "react";
 export default function SettingsForm({ initial }: { initial: { fullName: string; email: string; organization: string } }) {
   const [fullName, setFullName] = useState(initial.fullName);
   const [organization, setOrganization] = useState(initial.organization);
+  const [savedName, setSavedName] = useState(initial.organization);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -16,7 +17,7 @@ export default function SettingsForm({ initial }: { initial: { fullName: string;
     setProblem(null);
     try {
       // The workspace name is sent only when edited, so members can still save their own name.
-      const renamed = organization.trim() && organization.trim() !== initial.organization;
+      const renamed = organization.trim() && organization.trim() !== savedName;
       const response = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -26,6 +27,7 @@ export default function SettingsForm({ initial }: { initial: { fullName: string;
         const data = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
         throw new Error(data?.error?.message ?? "Could not save.");
       }
+      if (renamed) setSavedName(organization.trim());
       setSaved(true);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Could not save.");

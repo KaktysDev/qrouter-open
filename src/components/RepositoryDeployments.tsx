@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Clock3, FileCode2, GitBranch, Loader2, Play, RefreshCw, Route, Terminal } from "lucide-react";
 import { onVisibleInterval } from "@/lib/client/visible-interval";
 import type { ProjectSettings, QRouterProject, RepositoryInspection } from "@/lib/qrouter/repositories";
+import { deployTarget, deployTargetOptions, startingProjectId } from "./repositoryChoices";
 
 interface Deployment {
   id: string;
@@ -38,6 +39,8 @@ export default function RepositoryDeployments({ requestedTarget }: { requestedTa
   const [logs, setLogs] = useState(TERMINAL_IDLE);
   const [error, setError] = useState<string | null>(null);
   const selected = projects.find((project) => project.id === selectedId) ?? null;
+  // Stays in the list after the choice changes, so it can be picked again.
+  const startingTarget = deployTarget(requestedTarget, selected?.settings.target ?? "auto");
 
   const loadDeployments = useCallback(async (projectId: string) => {
     const response = await fetch(`/api/v1/repository-jobs?project_id=${encodeURIComponent(projectId)}`, { cache: "no-store" });
@@ -52,7 +55,7 @@ export default function RepositoryDeployments({ requestedTarget }: { requestedTa
         const data = await response.json();
         if (!response.ok) throw new Error(data.error?.message ?? "Could not load projects.");
         setProjects(data.data);
-        setSelectedId(data.data[0]?.id ?? "");
+        setSelectedId(startingProjectId(data.data, new URLSearchParams(window.location.search).get("project")));
       } catch (value) {
         setError(value instanceof Error ? value.message : "Could not load projects.");
       } finally {
@@ -63,7 +66,7 @@ export default function RepositoryDeployments({ requestedTarget }: { requestedTa
 
   useEffect(() => {
     if (!selected) return;
-    setSettings({ ...DEFAULT_SETTINGS, ...selected.settings, target: requestedTarget || selected.settings.target });
+    setSettings({ ...DEFAULT_SETTINGS, ...selected.settings, target: deployTarget(requestedTarget, selected.settings.target) });
     setRef(selected.production_branch);
     setCircuitPath(selected.circuit_path);
     setInspection(null);
@@ -151,7 +154,7 @@ export default function RepositoryDeployments({ requestedTarget }: { requestedTa
             <div className="deployment-field-grid">
               <label><span>Shots</span><input type="number" min={1} max={1_000_000} value={settings.shots} onChange={(event) => setSettings({ ...settings, shots: Number(event.target.value) })} /></label>
               <label><span>Routing</span><select value={settings.routingMode} onChange={(event) => setSettings({ ...settings, routingMode: event.target.value as ProjectSettings["routingMode"] })}><option value="balanced">balanced</option><option value="cost">cost</option><option value="speed">speed</option><option value="quality">quality</option></select></label>
-              <label><span>Target</span><select value={settings.target} onChange={(event) => setSettings({ ...settings, target: event.target.value })}><option value="auto">auto</option><option value="qci-aer-gpu">QCI Aer CPU</option><option value="ionq-simulator">IonQ Simulator</option><option value="ibm-fez">IBM Fez</option><option value="ionq-forte-1">IonQ Forte 1</option><option value="iqm-garnet">IQM Garnet</option></select></label>
+              <label><span>Target</span><select value={settings.target} onChange={(event) => setSettings({ ...settings, target: event.target.value })}>{deployTargetOptions(startingTarget).map((target) => <option key={target.id} value={target.id}>{target.label}</option>)}</select></label>
               <label><span>Optimization</span><select value={settings.optimizationLevel} onChange={(event) => setSettings({ ...settings, optimizationLevel: Number(event.target.value) })}><option value={0}>0</option><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option></select></label>
               <label className="deployment-toggle"><span>Provider failover</span><input type="checkbox" checked={settings.failover} onChange={(event) => setSettings({ ...settings, failover: event.target.checked })} /></label>
               <label><span>Maximum attempts</span><select value={settings.maxAttempts} disabled={!settings.failover} onChange={(event) => setSettings({ ...settings, maxAttempts: Number(event.target.value) })}><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option><option value={4}>4</option><option value={5}>5</option></select></label>

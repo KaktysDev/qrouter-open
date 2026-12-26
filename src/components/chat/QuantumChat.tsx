@@ -35,7 +35,8 @@ import { EncodingDeepDive, EncodingPreview, EncodingStageStrip, overlayExecute, 
 import { encodingTargets, quoteOverlayApplies } from "@/lib/qrouter/encoding/preview";
 import { getBackend } from "@/lib/qrouter/catalog";
 import { proposalIdempotencyKey, splitChatProposals, type ChatProposal } from "@/lib/qrouter/chatProposals";
-import { formatDuration } from "@/lib/qrouter/duration";
+import { elapsedMs, formatDuration, isTerminal } from "@/lib/qrouter/duration";
+import { runFromJob, watchJob } from "./watchJob";
 
 /** Backend ids are stable storage keys; show the human name where one exists. */
 const backendLabel = (id: string) => getBackend(id)?.displayName ?? id;
@@ -229,6 +230,8 @@ interface QuoteState {
 
 /** Machines this workspace cannot use right now, so the picker can say so. */
 const LockedMachines = createContext<string[]>([]);
+/** What a run card needs from the page: whether credits can be bought, and the machine the user came from. */
+const RunPage = createContext<{ canBuy: boolean; startTarget?: string }>({ canBuy: true });
 
 function JobProposalCard({
   proposal,
@@ -241,9 +244,10 @@ function JobProposalCard({
   messageId?: number;
   proposalIndex: number;
 }) {
+  const { canBuy, startTarget } = useContext(RunPage);
   const [quote, setQuote] = useState<QuoteState>({ status: "loading" });
   const [phase, setPhase] = useState<"review" | "running" | "done" | "failed" | "dismissed">("review");
-  const [result, setResult] = useState<{ id: string; status: string; backend: string; counts?: Record<string, number>; total?: number } | null>(null);
+  const [result, setResult] = useState<ReturnType<typeof runFromJob> | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [historyChecked, setHistoryChecked] = useState(!messageId);
   // Wall-clock for this run: `runStartedAt` is stamped on confirm, `runMs` is
@@ -252,7 +256,7 @@ function JobProposalCard({
   const [runMs, setRunMs] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   const [shots, setShots] = useState(proposal.shots ?? 1024);
-  const [target, setTarget] = useState(proposal.target ?? "auto");
+  const [target, setTarget] = useState(proposal.target ?? startTarget ?? "auto");
   const [routingMode, setRoutingMode] = useState(proposal.routing_mode ?? "balanced");
   const [updatingQuote, setUpdatingQuote] = useState(false);
   const circuitCache = useRef<{ circuit: string; format: "openqasm2" | "openqasm3" } | null>(null);
@@ -272,6 +276,21 @@ function JobProposalCard({
 
   const liveMs = runMs ?? (runStartedAt === null ? null : Date.now() - runStartedAt);
   void tick; // the interval above is what re-renders the elapsed readout
+
+  // A submitted job is usually still queued, so keep looking until it settles.
+  const watchedId = result && !isTerminal(result.status) ? result.id : null;
+  useEffect(() => {
+    if (!watchedId) return;
+    return watchJob(watchedId, (job) => {
+      setResult(runFromJob(job));
+      if (!isTerminal(job.status)) return;
+      if (job.created_at && job.completed_at) {
+        setRunMs(elapsedMs({ created_at: job.created_at, started_at: job.started_at, completed_at: job.completed_at }));
+      } else if (runStartedAt !== null) {
+        setRunMs(Date.now() - runStartedAt);
+      }
+    });
+  }, [runStartedAt, watchedId]);
 
   useEffect(() => {
     // An emptied shots box is someone mid-edit, not a request to price nothing.
@@ -368,14 +387,7 @@ function JobProposalCard({
         });
         if (cancelled) return;
         if (res.ok) {
-          const data = await res.json();
-          setResult({
-            id: data.id,
-            status: data.status,
-            backend: data.selected_backend_id,
-            counts: data.result?.counts,
-            total: data.quote?.total,
-          });
+          setResult(runFromJob(await res.json()));
           setPhase("done");
         }
       } catch {
@@ -416,14 +428,8 @@ function JobProposalCard({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message ?? "Job submission failed.");
-      setResult({
-        id: data.id,
-        status: data.status,
-        backend: data.selected_backend_id,
-        counts: data.result?.counts,
-        total: data.quote?.total,
-      });
-      setRunMs(Date.now() - startedAt);
+      setResult(runFromJob(data));
+      if (isTerminal(data.status)) setRunMs(Date.now() - startedAt);
       setPhase("done");
     } catch (error) {
       setRunError(error instanceof Error ? error.message : "Job submission failed.");
@@ -441,6 +447,7 @@ function JobProposalCard({
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
   const peakCount = Math.max(...storedCounts.map(([, count]) => count), 0);
+  const unsuccessful = result?.status === "failed" || result?.status === "cancelled";
 
   const insufficient =
     quote.status === "ready" && balance !== null && typeof quote.total === "number" && quote.total > balance;
@@ -523,7 +530,7 @@ function JobProposalCard({
       )}
       {insufficient && (
         <p className="qc-proposal-error">
-          <AlertCircle size={13} /> Not enough credits. <Link href="/dashboard/billing">Add credits</Link>
+          <AlertCircle size={13} /> Not enough credits.{canBuy ? <> <Link href="/dashboard/billing">Add credits</Link></> : null}
         </p>
       )}
       {phase === "failed" && runError && (
@@ -538,9 +545,9 @@ function JobProposalCard({
       {phase === "done" && result ? (
         <div className="qc-run-result">
           <p>
-            <Check size={14} /> <b>{result.status.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase())}</b> on <b>{backendLabel(result.backend)}</b>
+            {unsuccessful ? <AlertCircle size={14} style={{ color: "var(--qr-danger)" }} /> : <Check size={14} />} <b>{result.status.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase())}</b> on <b>{backendLabel(result.backend)}</b>
             {typeof result.total === "number" && <> · <b>${result.total.toFixed(4)}</b></>}
-            {runMs !== null && <> · <span className="qc-elapsed done">{formatDuration(runMs)}</span></>}
+            {runMs !== null && <> · <span className={`qc-elapsed ${unsuccessful ? "failed" : "done"}`}>{formatDuration(runMs)}</span></>}
           </p>
           {storedCounts.length ? (
             <div className="qc-counts" role="img" aria-label={`Top ${storedCounts.length} stored bitstrings`}>
@@ -552,7 +559,7 @@ function JobProposalCard({
                 </div>
               ))}
             </div>
-          ) : (
+          ) : unsuccessful ? null : (
             <p className="qc-run-empty">No measurement counts stored yet.</p>
           )}
           <div className="qc-run-actions">
@@ -561,14 +568,18 @@ function JobProposalCard({
                 <FileText size={13} />
                 Report PDF
               </a>
-              <a href={`/api/v1/jobs/${result.id}/result`} download={`job-${result.id}.json`}>
-                <Download size={13} />
-                JSON
-              </a>
-              <a href={`/api/v1/jobs/${result.id}/result.csv`} download={`job-${result.id}.csv`}>
-                <FileSpreadsheet size={13} />
-                CSV
-              </a>
+              {result.hasResult && (
+                <>
+                  <a href={`/api/v1/jobs/${result.id}/result`} download={`job-${result.id}.json`}>
+                    <Download size={13} />
+                    JSON
+                  </a>
+                  <a href={`/api/v1/jobs/${result.id}/result.csv`} download={`job-${result.id}.csv`}>
+                    <FileSpreadsheet size={13} />
+                    CSV
+                  </a>
+                </>
+              )}
             </div>
             <Link href={`/dashboard/tasks?job=${result.id}`}>Open run →</Link>
           </div>
@@ -708,9 +719,16 @@ export default function QuantumChat({
   balance,
   routeProvider = null,
   lockedMachines = [],
+  assistant = true,
+  canBuy = true,
+  startTarget,
 }: {
   balance: number | null;
   lockedMachines?: string[];
+  canBuy?: boolean;
+  startTarget?: string;
+  /** Whether an AI model can read a description; without one only programs work. */
+  assistant?: boolean;
   /** Provider chosen on the routing tab, already validated server-side. */
   routeProvider?: string | null;
 }) {
@@ -722,7 +740,8 @@ export default function QuantumChat({
   const [renameDraft, setRenameDraft] = useState("");
   const [migrationNeeded, setMigrationNeeded] = useState(false);
   const [input, setInput] = useState("");
-  const [chip, setChip] = useState<string | null>(routeProvider);
+  // The chip turns the message into a sentence, which only a model can read.
+  const [chip, setChip] = useState<string | null>(assistant ? routeProvider : null);
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -989,6 +1008,7 @@ export default function QuantumChat({
   const empty = messages.length === 0;
 
   return (
+    <RunPage.Provider value={{ canBuy, startTarget }}>
     <LockedMachines.Provider value={lockedMachines}>
     <div className={`qc-shell ${historyOpen ? "" : "rail-collapsed"}`}>
       <div className="qc-body">
@@ -1152,7 +1172,7 @@ export default function QuantumChat({
                 placeholder={
                   chip
                     ? CHIP_PLACEHOLDER
-                    : "Paste OpenQASM, or describe what to run"
+                    : assistant ? "Paste OpenQASM, or describe what to run" : "Paste an OpenQASM program"
                 }
                 onChange={(event) => {
                   setInput(event.target.value);
@@ -1180,5 +1200,6 @@ export default function QuantumChat({
       </div>
     </div>
     </LockedMachines.Provider>
+    </RunPage.Provider>
   );
 }

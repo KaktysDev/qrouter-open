@@ -324,14 +324,16 @@ export function JobResultsPanel({
           <FileText size={14} />
           Report PDF
         </a>
-        <a className="console-secondary" href={`/api/v1/jobs/${jobId}/result`} download={`job-${jobId}.json`}>
-          <Download size={14} />
-          JSON
-        </a>
-        <a className="console-secondary" href={`/api/v1/jobs/${jobId}/result.csv`} download={`job-${jobId}.csv`}>
-          <FileSpreadsheet size={14} />
-          CSV
-        </a>
+        {result ? <>
+          <a className="console-secondary" href={`/api/v1/jobs/${jobId}/result`} download={`job-${jobId}.json`}>
+            <Download size={14} />
+            JSON
+          </a>
+          <a className="console-secondary" href={`/api/v1/jobs/${jobId}/result.csv`} download={`job-${jobId}.csv`}>
+            <FileSpreadsheet size={14} />
+            CSV
+          </a>
+        </> : null}
       </div>
     </div>
   );

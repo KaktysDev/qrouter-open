@@ -8,6 +8,7 @@ import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { getStripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { workspaceCustomerId } from "../_lib/customer";
+import { billingUnavailable } from "../_lib/unavailable";
 
 const PURCHASES_PER_WINDOW = 5;
 const PURCHASE_WINDOW_SECONDS = 600;
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
     const amount = Math.round(Number(body.amount) * 100);
     if (!Number.isInteger(amount) || amount < 500 || amount > 1000000) return NextResponse.json({ error: { type: "invalid_amount", message: "Purchase between $5 and $10,000." } }, { status: 400 });
     if (principal.demo) return NextResponse.json({ demo: true, amount: amount / 100 });
+    const unavailable = billingUnavailable();
+    if (unavailable) return unavailable;
     const limit = await consumeRateLimit(`billing-purchase:${principal.organizationId}`, PURCHASES_PER_WINDOW, PURCHASE_WINDOW_SECONDS);
     if (!limit.allowed) throw new RateLimitError("Too many purchase attempts. Retry in a few minutes.", limit.retryAfterSeconds);
     const admin = createAdminClient();

@@ -92,9 +92,14 @@ costs when it is busy.
 
 ## Schedulers
 
-`vercel.json` schedules the daily index refresh and provider health check. Queued
-jobs need a scheduler of your own that calls `POST /api/internal/jobs` with
-`Authorization: Bearer $CRON_SECRET`.
+A job starts as soon as it is submitted. `vercel.json` also runs the queue every
+minute, which handles retries, provider polling, jobs unlocked by a payment and
+webhooks, plus the daily index refresh and provider health check. Vercel sends
+`CRON_SECRET` with each call, so set it or none of these runs.
+
+Vercel's Hobby plan only allows daily crons and refuses the deployment: change the
+queue's schedule to `0 4 * * *`. Outside Vercel, call `POST /api/internal/jobs`
+every minute with `Authorization: Bearer $CRON_SECRET`.
 
 ## The index on its own subdomain
 

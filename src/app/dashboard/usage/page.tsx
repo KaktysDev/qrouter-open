@@ -4,15 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getBackend } from "@/lib/qrouter/catalog";
 import UsageRangeTabs from "@/components/console/UsageRangeTabs";
+import { jobShots, jobSpend, jobState, type UsageJob } from "./figures";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Usage — what the workspace actually spent and ran.
 //
 // This tab did not exist; the sidebar linked to a 404. Everything here comes
 // from tables the console already writes: `jobs` for volume and duration,
-// `quotes` for what each job cost, `credit_accounts` for what is left. Reads go
-// through the user's own session so RLS ("job member read") scopes them to the
-// caller's organization — there is no admin client on this path.
+// `ledger_entries` for what each job was charged, `credit_accounts` for what is
+// left. Reads go through the user's own session so RLS ("job member read") scopes
+// them to the caller's organization — there is no admin client on this path.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const dynamic = "force-dynamic";
@@ -21,24 +22,12 @@ export const metadata = { title: "QRouter Console — Usage" };
 const RANGES = { "7d": 7, "30d": 30, "90d": 90 } as const;
 type RangeKey = keyof typeof RANGES;
 
-/** Job statuses grouped into the three colours the console is allowed to use. */
-const SUCCEEDED = new Set(["completed"]);
-const FAILED = new Set(["failed", "cancelled"]);
-
-interface JobRow {
+interface JobRow extends UsageJob {
   id: string;
-  status: string;
-  shots: number | null;
   selected_backend_id: string | null;
   created_at: string;
   started_at: string | null;
   completed_at: string | null;
-  quotes: { total: number | string }[] | { total: number | string } | null;
-}
-
-function quoteTotal(row: JobRow): number {
-  const quote = Array.isArray(row.quotes) ? row.quotes[0] : row.quotes;
-  return quote ? Number(quote.total) || 0 : 0;
 }
 
 /** "1.4s" / "2m 30s" / "1h 12m" — same formatting the Activity table uses. */
@@ -87,7 +76,7 @@ export default async function UsagePage({
         const [jobsResult, creditsResult] = await Promise.all([
           supabase
             .from("jobs")
-            .select("id,status,shots,selected_backend_id,created_at,started_at,completed_at,quotes!job_id(total)")
+            .select("id,status,shots,selected_backend_id,created_at,started_at,completed_at,ledger_entries!job_id(type,amount)")
             .eq("organization_id", member.organization_id)
             .gte("created_at", since.toISOString())
             .order("created_at", { ascending: false })
@@ -106,16 +95,18 @@ export default async function UsagePage({
   }
 
   // ── Aggregates ───────────────────────────────────────────────────────────
-  const spend = jobs.reduce((sum, job) => sum + quoteTotal(job), 0);
-  const shots = jobs.reduce((sum, job) => sum + (job.shots ?? 0), 0);
-  const succeeded = jobs.filter((job) => SUCCEEDED.has(job.status)).length;
-  const failed = jobs.filter((job) => FAILED.has(job.status)).length;
-  const inFlight = jobs.length - succeeded - failed;
+  const spend = jobs.reduce((sum, job) => sum + jobSpend(job), 0);
+  const shots = jobs.reduce((sum, job) => sum + jobShots(job), 0);
+  const states = jobs.map((job) => jobState(job.status));
+  const succeeded = states.filter((state) => state === "done").length;
+  const failed = states.filter((state) => state === "failed").length;
+  const running = states.filter((state) => state === "running").length;
+  const waiting = states.filter((state) => state === "waiting").length;
   const settled = succeeded + failed;
   const successRate = settled > 0 ? (succeeded / settled) * 100 : null;
 
   const durations = jobs
-    .filter((job) => job.completed_at)
+    .filter((job) => job.completed_at && jobState(job.status) === "done")
     .map((job) => new Date(job.completed_at!).getTime() - new Date(job.started_at ?? job.created_at).getTime())
     .filter((ms) => Number.isFinite(ms) && ms >= 0);
   const medianDuration = durations.length
@@ -132,7 +123,7 @@ export default async function UsagePage({
     const bucket = buckets.get(dayKey(job.created_at));
     if (!bucket) continue;
     bucket.jobs += 1;
-    bucket.spend += quoteTotal(job);
+    bucket.spend += jobSpend(job);
   }
   const series = [...buckets.entries()];
   const peak = Math.max(1, ...series.map(([, value]) => value.jobs));
@@ -143,8 +134,8 @@ export default async function UsagePage({
     const id = job.selected_backend_id ?? "unrouted";
     const entry = byBackend.get(id) ?? { jobs: 0, shots: 0, spend: 0 };
     entry.jobs += 1;
-    entry.shots += job.shots ?? 0;
-    entry.spend += quoteTotal(job);
+    entry.shots += jobShots(job);
+    entry.spend += jobSpend(job);
     byBackend.set(id, entry);
   }
   const backends = [...byBackend.entries()].sort((a, b) => b[1].jobs - a[1].jobs).slice(0, 10);
@@ -171,7 +162,7 @@ export default async function UsagePage({
           </span>
           <b>{jobs.length.toLocaleString()}</b>
           <small>
-            <i className="dot ok" /> {succeeded} done <i className="dot warn" /> {inFlight} running{" "}
+            <i className="dot ok" /> {succeeded} done <i className="dot warn" /> {running} running{waiting > 0 ? `, ${waiting} waiting` : ""}{" "}
             <i className="dot bad" /> {failed} failed
           </small>
         </div>
