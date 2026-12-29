@@ -74,6 +74,15 @@ export function rewriteStates(
   return { map, registersPreserved };
 }
 
+/** Amazon Braket returns one row of 0s and 1s per shot, in `measuredQubits` order. */
+function countShots(rows: unknown): Record<string, number> | null {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  if (!rows.every((row) => Array.isArray(row) && row.length && row.every((bit) => bit === 0 || bit === 1))) return null;
+  const counts: Record<string, number> = {};
+  for (const row of rows as number[][]) counts[row.join("")] = (counts[row.join("")] ?? 0) + 1;
+  return counts;
+}
+
 function applyLayout(bits: string, decodeMap: DecodeMap | undefined) {
   if (!decodeMap?.layout) return { bits, applied: false };
   const physicalToLogical: Record<number, number> = {};
@@ -84,9 +93,12 @@ function applyLayout(bits: string, decodeMap: DecodeMap | undefined) {
   const chars = [...bits];
   const width = chars.length;
   const logical = Array.from({ length: width }, () => "0");
+  const claimed = new Set(Object.values(physicalToLogical));
   for (let physical = 0; physical < width; physical += 1) {
     const routed = permutation?.[physical] ?? physical;
-    const qubit = physicalToLogical[routed] ?? physicalToLogical[physical] ?? physical;
+    const mapped = physicalToLogical[routed] ?? physicalToLogical[physical];
+    // An idle machine qubit keeps its own position, unless a circuit qubit belongs there.
+    const qubit = mapped ?? (claimed.has(physical) ? -1 : physical);
     if (qubit >= 0 && qubit < width) logical[width - 1 - qubit] = chars[width - 1 - physical];
   }
   return { bits: logical.join(""), applied: true };
@@ -146,7 +158,7 @@ export function decodeProviderResult(input: {
       .map(([name, value]) => ({ name, map: numericMap(value) }))
       .filter((item): item is { name: string; map: Record<string, number> } => item.map !== null)
     : [];
-  const countsSource = numericMap(payload.counts) ?? numericMap(payload.measurementCounts)
+  const countsSource = numericMap(payload.counts) ?? numericMap(payload.measurementCounts) ?? countShots(payload.measurements)
     ?? (registerMaps.length === 1 ? registerMaps[0].map : null);
   const probabilitySource = numericMap(payload.probabilities)
     ?? numericMap(payload.measurementProbabilities)

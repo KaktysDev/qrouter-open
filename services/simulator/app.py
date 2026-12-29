@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import secrets
 import sqlite3
 import threading
@@ -308,8 +309,13 @@ def verify_equivalence(original, compiled):
 def load_circuit(source: str):
     """Returns the parsed circuit and its operation count after gate expansion."""
     normalized, operations = check_source(source)
+    # Exporters write swap, cswap, crx, p, sx and similar without defining them. A program
+    # that defines one of these names itself keeps its own definition.
+    own = set(re.findall(r"\bgate\s+([A-Za-z_]\w*)", normalized))
+    known = [item for item in qasm2.LEGACY_CUSTOM_INSTRUCTIONS if item.name not in own]
     # Only Qiskit's own bundled include directory is searched, never the filesystem at large.
-    return qasm2.loads(normalized, include_path=getattr(qasm2, "LEGACY_INCLUDE_PATH", ())), operations
+    include_path = getattr(qasm2, "LEGACY_INCLUDE_PATH", ())
+    return qasm2.loads(normalized, include_path=include_path, custom_instructions=known), operations
 
 
 def check_simulation_work(circuit, expanded_operations: int, shots: int):
@@ -477,6 +483,9 @@ def compile_circuit(payload: TranspileInput):
             target=target,
             optimization_level=payload.optimization_level,
             seed_transpiler=payload.seed_transpiler,
+            # With every qubit connected there is nothing to route. Saying so also stops Qiskit
+            # deleting swaps and moving qubits instead: callers read results qubit by qubit.
+            routing_method="none" if coupling is None else None,
         )
 
     compiled = pass_manager.run(original)

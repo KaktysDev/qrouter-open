@@ -182,6 +182,27 @@ class CompilerTest(unittest.TestCase):
         self.assertIn("cz", operations)
         self.assertNotIn("cx", operations)
 
+    def test_keeps_qubit_order_and_accepts_swap_on_fully_connected_targets(self):
+        defined = "gate swap a,b { cx a,b; cx b,a; cx a,b; }\n"
+        for definition in ("", defined):
+            source = ('OPENQASM 2.0;\ninclude "qelib1.inc";\n' + definition
+                      + "qreg q[2];\ncreg c[2];\nx q[0];\nswap q[0],q[1];\nmeasure q -> c;")
+            for level in (0, 1, 2, 3):
+                with self.subTest(own_definition=bool(definition), level=level):
+                    result = compile_circuit(TranspileInput(
+                        qasm=source,
+                        target=TranspileTarget(
+                            backend_id="qci-aer-gpu", provider="qci", num_qubits=30,
+                            basis_gates=["x", "h", "rz", "cx", "swap", "measure"],
+                            connectivity="all-to-all",
+                        ),
+                        optimization_level=level,
+                    ))
+                    self.assertIn("measure q[0] -> c[0];", result["qasm"])
+                    self.assertIn("measure q[1] -> c[1];", result["qasm"])
+                    moved = (result["layout"] or {}).get("logicalToPhysical", {})
+                    self.assertTrue(all(int(key) == value for key, value in moved.items()))
+
     def test_compiles_to_coupling_map_and_round_trips_qpy(self):
         result = compile_circuit(TranspileInput(
             qasm=BELL,

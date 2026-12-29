@@ -210,6 +210,13 @@ function parseProviderProgram(value: unknown): TranspilationResult["providerProg
   throw new Error("Compiler returned an unreadable providerProgram.");
 }
 
+/** Whether the compiler's layout says a circuit qubit ended up somewhere else. */
+function movesQubits(layout: Record<string, unknown> | null): boolean {
+  const moves = layout?.logicalToPhysical;
+  if (!moves || typeof moves !== "object") return false;
+  return Object.entries(moves).some(([from, to]) => Number(from) !== Number(to));
+}
+
 /** D13: never spread an unvalidated worker payload into TranspilationResult. */
 function parseCompilerResult(
   data: Record<string, unknown>,
@@ -222,6 +229,10 @@ function parseCompilerResult(
   const after = asMetrics(data.after, "after");
   const equivalent = data.equivalent === true ? true : data.equivalent === false ? false : null;
   const verificationNote = typeof data.verificationNote === "string" ? data.verificationNote : undefined;
+  const layout = data.layout && typeof data.layout === "object" ? data.layout as Record<string, unknown> : null;
+  // With every qubit connected there is nothing to route, and results are read qubit by
+  // qubit. A moved qubit would silently swap digits in the answer.
+  if (backend.connectivity === "all-to-all" && movesQubits(layout)) throw new Error("The compiler moved qubits on a fully connected target.");
   return {
     qasm: data.qasm,
     artifactQasm: typeof data.artifactQasm === "string" ? data.artifactQasm : undefined,
@@ -232,7 +243,7 @@ function parseCompilerResult(
     seedTranspiler: typeof data.seedTranspiler === "number" ? data.seedTranspiler : seedTranspiler,
     before,
     after,
-    layout: data.layout && typeof data.layout === "object" ? data.layout as Record<string, unknown> : null,
+    layout,
     equivalent,
     verificationStatus: verificationStatusOf(equivalent, verificationNote),
     verificationNote,
