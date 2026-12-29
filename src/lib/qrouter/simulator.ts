@@ -1,6 +1,7 @@
 import { assertLocalSimulationLimit, CircuitValidationError } from "./analyze";
 import { createCircuit, parserMessages } from "./circuit";
 import type { CircuitAnalysis } from "./types";
+import { forEngine } from "./dialects";
 
 export interface SimulationResult {
   counts: Record<string, number>;
@@ -180,7 +181,7 @@ function prepare(analysis: CircuitAnalysis, shots: number) {
   }
   const circuit = createCircuit();
   let errors: unknown[] = [];
-  circuit.importQASM(analysis.normalizedQasm2, (value: unknown) => {
+  circuit.importQASM(forEngine(analysis.normalizedQasm2), (value: unknown) => {
     if (Array.isArray(value)) errors = value;
     else if (value) errors = [value];
   }, false);

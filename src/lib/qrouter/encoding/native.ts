@@ -78,7 +78,7 @@ export function parseCoreQasm(source: string): QasmProgram {
       continue;
     }
     if (!rest) throw new EncodingError(`Encoding failed: gate "${name}" is missing qubit arguments.`);
-    const params = (match[2] ?? "").split(",").map((piece) => piece.trim()).filter(Boolean).map(evaluateParam);
+    const params = (match[2] ?? "").split(",").map((piece) => piece.trim()).filter(Boolean).map((text) => evaluateParam(text));
     const argRows = rest.split(",").map((argument) => wire(argument));
     const broadcast = Math.max(...argRows.map((row) => row.length));
     if (argRows.some((row) => row.length !== 1 && row.length !== broadcast)) {

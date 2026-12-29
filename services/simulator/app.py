@@ -232,7 +232,10 @@ def backend_info():
 
 
 def circuit_metrics(circuit):
-    operations = {str(name): int(count) for name, count in circuit.count_ops().items()}
+    operations = {}
+    for name, count in circuit.count_ops().items():
+        shown = str(name).removeprefix(OWN_GATE_PREFIX)
+        operations[shown] = operations.get(shown, 0) + int(count)
     return {
         "qubits": circuit.num_qubits,
         "classicalBits": circuit.num_clbits,
@@ -306,16 +309,32 @@ def verify_equivalence(original, compiled):
         return None, f"Equivalence verification unavailable: {error}"
 
 
+# Words OpenQASM 2 already uses. A program cannot name a gate after one.
+_RESERVED_WORDS = frozenset("OPENQASM include qreg creg gate opaque measure reset barrier if U CX pi sin cos tan exp ln sqrt".split())
+_STRING_OR_NAME = re.compile(r'"[^"\n]*"|(?<![\w.])[A-Za-z_]\w*')
+OWN_GATE_PREFIX = "qrouter_own_"
+
+
 def load_circuit(source: str):
     """Returns the parsed circuit and its operation count after gate expansion."""
     normalized, operations = check_source(source)
+    own = set(re.findall(r"\bgate\s+([A-Za-z_]\w*)", normalized)) - _RESERVED_WORDS
     # Exporters write swap, cswap, crx, p, sx and similar without defining them. A program
     # that defines one of these names itself keeps its own definition.
-    own = set(re.findall(r"\bgate\s+([A-Za-z_]\w*)", normalized))
     known = [item for item in qasm2.LEGACY_CUSTOM_INSTRUCTIONS if item.name not in own]
     # Only Qiskit's own bundled include directory is searched, never the filesystem at large.
     include_path = getattr(qasm2, "LEGACY_INCLUDE_PATH", ())
-    return qasm2.loads(normalized, include_path=include_path, custom_instructions=known), operations
+
+    def parse(text):
+        return qasm2.loads(text, include_path=include_path, custom_instructions=known)
+
+    # The program is validated exactly as written.
+    circuit = parse(normalized)
+    if own:
+        # Qiskit goes by a gate's name: given one called swap, ccx or sx, it can compile or simulate
+        # its own meaning in place of the program's definition. A private name prevents that.
+        circuit = parse(_STRING_OR_NAME.sub(lambda match: OWN_GATE_PREFIX + match[0] if match[0] in own else match[0], normalized))
+    return circuit, operations
 
 
 def check_simulation_work(circuit, expanded_operations: int, shots: int):

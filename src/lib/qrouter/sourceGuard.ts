@@ -284,6 +284,7 @@ export function guardSource(source: string): string {
   };
   const definedNames = new Set(definitions.map((block) => header(block).name.toLowerCase()));
   if (definedNames.size !== definitions.length) fail("A gate is defined more than once.");
+  const defined = new Set(definitions.map((block) => header(block).name));
 
   const known = new Map<string, Definition>();
   let operations = 0;
@@ -317,7 +318,8 @@ export function guardSource(source: string): string {
       const callName = /^(?:if\s*\([^)]*\)\s*)*([\p{L}_][\p{L}\p{N}_]*)/u.exec(statement)?.[1];
       for (const identifier of statement.match(IDENTIFIERS) ?? []) {
         const earlier = known.get(identifier.toLowerCase());
-        if (earlier && identifier !== "U" && identifier !== "CX") {
+        // U and CX are built in, unless the program has a gate of exactly that name.
+        if (earlier && ((identifier !== "U" && identifier !== "CX") || defined.has(identifier))) {
           if (!callee || earlier.size > callee.size) callee = earlier;
           weight = Math.max(weight, earlier.size);
           continue;

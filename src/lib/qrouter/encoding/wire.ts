@@ -79,7 +79,7 @@ export function qasm2ToIonqCircuit(source: string) {
     const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s+(.+)$/s.exec(statement);
     if (!match) throw new Error(`IonQ conversion failed: could not parse "${statement.slice(0, 60)}".`);
     const name = match[1].toLowerCase();
-    const params = (match[2] ?? "").split(",").map((piece) => piece.trim()).filter(Boolean).map(evaluateParam);
+    const params = (match[2] ?? "").split(",").map((piece) => piece.trim()).filter(Boolean).map((text) => evaluateParam(text));
     const argRows = match[3].split(",").map((argument) => wire(argument));
     const arity = argRows.length;
     const broadcast = Math.max(...argRows.map((row) => row.length));

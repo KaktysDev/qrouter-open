@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from qiskit import qpy
 
 import app as worker
-from app import JobInput, TranspileInput, TranspileTarget, compile_circuit, execute, get_stored_job, insert_stored_job
+from app import JobInput, TranspileInput, TranspileTarget, compile_circuit, execute, get_stored_job, insert_stored_job, load_circuit
 
 
 BELL = '''OPENQASM 2.0;
@@ -181,6 +181,26 @@ class CompilerTest(unittest.TestCase):
         operations = result["after"]["operations"]
         self.assertIn("cz", operations)
         self.assertNotIn("cx", operations)
+
+    def test_a_programs_own_gate_keeps_its_meaning_when_it_shares_a_built_in_name(self):
+        from qiskit.quantum_info import Statevector
+
+        line = [[0, 1], [1, 0]]
+        targets = [("all-to-all", None, ["x", "h", "sx", "rx", "ry", "rz", "cx", "cz", "swap"]), ("custom", line, ["rx", "rz", "cz"])]
+        # Each gate is really a CNOT, or for sx a plain X, so the answer is always |11>.
+        programs = [f"gate {name} a,b {{ CX a,b; }}\nqreg q[2];\nU(pi,0,pi) q[0];\n{name} q[0],q[1];" for name in ("swap", "iswap", "ecr", "cs")]
+        programs.append("gate sx a { U(pi,0,pi) a; }\nqreg q[2];\nsx q[0];\nsx q[1];")
+        for body in programs:
+            for connectivity, coupling, basis in targets:
+                for level in (0, 2, 3):
+                    compiled = compile_circuit(TranspileInput(
+                        qasm=f'OPENQASM 2.0;\ninclude "qelib1.inc";\n{body}\n',
+                        optimization_level=level,
+                        target=TranspileTarget(backend_id="t", provider="local", num_qubits=2, basis_gates=basis,
+                                               connectivity=connectivity, coupling_map=coupling),
+                    ))
+                    exported, _ = load_circuit(compiled["qasm"])
+                    self.assertAlmostEqual(Statevector(exported).probabilities()[3], 1.0, msg=f"{body} {connectivity} {level}")
 
     def test_keeps_qubit_order_and_accepts_swap_on_fully_connected_targets(self):
         defined = "gate swap a,b { cx a,b; cx b,a; cx a,b; }\n"

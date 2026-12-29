@@ -4,6 +4,7 @@ import { verificationStatusOf } from "./encoding/bundle";
 import { nativeProgramFor, usesNativeEncoder } from "./encoding/native";
 import type { Backend, CircuitAnalysis, TranspilationMetrics, TranspilationResult } from "./types";
 import { logUpstreamFailure, UpstreamError, upstreamHttpError } from "../security/upstream";
+import { writtenName } from "./dialects";
 
 export class TranspilerUnavailableError extends Error {
   constructor(message: string) {
@@ -181,6 +182,15 @@ function localTranspile(backend: Backend, analysis: CircuitAnalysis, optimizatio
   };
 }
 
+/** Counts by the names the program used: a gate can have several private copies. */
+function operationCounts(operations: object) {
+  const counts = new Map<string, number>();
+  for (const [name, count] of Object.entries(operations)) {
+    if (typeof count === "number") counts.set(writtenName(name), (counts.get(writtenName(name)) ?? 0) + count);
+  }
+  return Object.fromEntries(counts);
+}
+
 function asMetrics(value: unknown, label: string): TranspilationMetrics {
   if (!value || typeof value !== "object") throw new Error(`Compiler returned no ${label} metrics.`);
   const row = value as Record<string, unknown>;
@@ -194,7 +204,7 @@ function asMetrics(value: unknown, label: string): TranspilationMetrics {
     gates: row.gates,
     twoQubitGates: typeof row.twoQubitGates === "number" ? row.twoQubitGates : 0,
     operations: row.operations && typeof row.operations === "object" && !Array.isArray(row.operations)
-      ? Object.fromEntries(Object.entries(row.operations).filter(([, count]) => typeof count === "number")) as Record<string, number>
+      ? operationCounts(row.operations)
       : {},
   };
 }

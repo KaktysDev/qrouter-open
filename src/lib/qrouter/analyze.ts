@@ -1,5 +1,5 @@
 import { createCircuit, parserMessages } from "./circuit";
-import { DialectError, expandDialects } from "./dialects";
+import { DialectError, expandDialects, forEngine, writtenName } from "./dialects";
 import { EncodingError, classifyWorkload, parseGateProgram, sourceMetrics } from "./encoding";
 import { guardSource } from "./sourceGuard";
 import type { CircuitAnalysis, InputFormat } from "./types";
@@ -36,7 +36,8 @@ export function toOpenQasm2(source: string, format: InputFormat): string {
     .replace(/include\s+"stdgates\.inc"\s*;/i, 'include "qelib1.inc";')
     .replace(/\bqubit\s*\[(\d+)]\s+(\w+)\s*;/g, "qreg $2[$1];")
     .replace(/\bbit\s*\[(\d+)]\s+(\w+)\s*;/g, "creg $2[$1];")
-    .replace(/\bcnot\b/g, "cx")
+    // Left alone when the program has a `cnot` or `cx` of its own: the built-in one is meant.
+    .replace(/\bcnot\b/g, /\bgate\s+(cnot|cx)\b/.test(source) ? "cnot" : "cx")
     .replace(/(\w+)\s*=\s*measure\s+(\w+)\s*;/g, "measure $2 -> $1;")
     .replace(/(\w+)\[(\d+)]\s*=\s*measure\s+(\w+)\[(\d+)]\s*;/g, "measure $3[$4] -> $1[$2];");
 
@@ -120,32 +121,47 @@ export function analyzeCircuit(source: string, format: InputFormat): CircuitAnal
 
   let normalizedQasm2: string;
   try {
-    normalizedQasm2 = expandDialects(toOpenQasm2(guarded, format));
+    normalizedQasm2 = expandDialects(toOpenQasm2(guarded, format), (rewritten) => {
+      // The compiler service and a later re-analysis hold the rewritten program to the same limits.
+      if (Buffer.byteLength(rewritten, "utf8") > MAX_SOURCE_BYTES) {
+        throw new DialectError("Circuit is too large: with its own gate definitions rewritten it exceeds the 256 KB limit.");
+      }
+      guardSource(rewritten);
+    });
   } catch (error) {
     if (error instanceof DialectError) throw new CircuitValidationError(error.message);
     throw error;
   }
   const circuit = createCircuit() as ReturnType<typeof createCircuit> & { numQubits: number };
   let parserErrors: unknown[] = [];
-  circuit.importQASM(qasmForParser(normalizedQasm2), (errors: unknown) => {
-    if (Array.isArray(errors)) parserErrors = errors;
-    else if (errors) parserErrors = [errors];
-  }, false);
-  if (parserErrors.length) {
-    throw new CircuitValidationError("OpenQASM could not be parsed.", parserMessages(parserErrors));
-  }
-  if (!circuit.numQubits) throw new CircuitValidationError("No quantum register was declared.");
-
-  const raw = circuit.exportRaw() as {
+  let raw: {
     cregs?: Array<{ len: number }>;
     program?: Array<{ name: string; wires: number[] }>;
   };
+  try {
+    circuit.importQASM(qasmForParser(forEngine(normalizedQasm2)), (errors: unknown) => {
+      if (Array.isArray(errors)) parserErrors = errors;
+      else if (errors) parserErrors = [errors];
+    }, false);
+    if (parserErrors.length) {
+      throw new CircuitValidationError("OpenQASM could not be parsed.", parserMessages(parserErrors));
+    }
+    if (!circuit.numQubits) throw new CircuitValidationError("No quantum register was declared.");
+    raw = circuit.exportRaw() as typeof raw;
+  } catch (error) {
+    if (error instanceof CircuitValidationError) throw error;
+    if (error instanceof DialectError) throw new CircuitValidationError(error.message);
+    // The parser fails with a plain error on some input it cannot read.
+    throw new CircuitValidationError("OpenQASM could not be parsed.");
+  }
+
   const program = raw.program ?? [];
   const gateCounts: Record<string, number> = {};
   let twoQubitGates = 0;
   let measurements = 0;
   for (const operation of program) {
-    gateCounts[operation.name] = (gateCounts[operation.name] ?? 0) + 1;
+    const name = writtenName(operation.name);
+    gateCounts[name] = (gateCounts[name] ?? 0) + 1;
     if (operation.wires.length > 1) twoQubitGates += 1;
     if (operation.name === "measure") measurements += 1;
   }
